@@ -1065,6 +1065,9 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 .sch-nota p, .sch-nota li { font-size: 15px; font-weight: 500; line-height: 1.4; }
 .sch-nota .forte-nota { font-size: 15px; font-weight: 700; }
 .sch-nota ul { display: flex; flex-direction: column; gap: 4px; padding-left: 18px; list-style: disc; }
+/* 1.5.3: le foto mancanti, una riga tenue a parte (non sono un buco nel contenuto). */
+.sch-avviso-foto { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--tenue); }
+.sch-avviso-foto svg.icona { width: 18px; height: 18px; flex-shrink: 0; }
 .sch-parte { background: var(--sup); border-radius: 22px; padding: 24px 64px 24px 28px; box-shadow: var(--ombra); display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 16px; min-width: 0; }
 .sch-testa-parte { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-right: -40px; }
 .sch-num { width: 28px; height: 28px; border-radius: 999px; background: var(--m-tenue); color: var(--m-testo); font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }

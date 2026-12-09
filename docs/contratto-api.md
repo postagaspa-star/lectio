@@ -654,6 +654,17 @@ coerente; 404 se non ce ne sono altre). `DELETE /api/schemi/{id}/immagini/{n}` �
 deve mostrare davvero quello che dice la didascalia, che è solo il nome di quello che si vede. Ogni immagine mostra una cosa
 diversa. Le foto vengono da Wikimedia Commons; la richiesta si presenta con il nome di Lectio e il link pubblico del progetto.
 Se non se ne trova una sicura, lo dice `avvisi`.
+Dal server 1.6.4 (schema 16 dell'8/12/2026: tre soggetti erano titoli di libri ancora protetti, uno un popolo cercato con il
+nome italiano, e per "Mitologiche" era entrata la foto di una pagina di dizionario con il disegno di Vulcano):
+- i soggetti sono cose fotografabili (persone, popoli, luoghi, monumenti, oggetti, opere d'arte), mai titoli di libri,
+  saggi, teorie o concetti (al loro posto l'autore); la `ricerca` usa i nomi nella forma internazionale (inglese o lingua
+  originale: «Chambri people», non «Ciambuli»);
+- il controllo della foto sa anche come è stato cercato il soggetto e risponde sempre no per la foto di una pagina; se dice
+  sì ma descrive una pagina (di libro, dizionario, enciclopedia, giornale), la foto non entra comunque, a meno che il
+  soggetto sia proprio uno scritto (un codice, un manoscritto, una lettera…);
+- se con i soggetti del piano le foto non bastano, si chiedono altri soggetti una volta, diversi da quelli già cercati
+  (prima solo se non se n'era trovata nessuna); circa 0,1 centesimi in più.
+I computer dalla 1.5.3 mostrano `avvisi` in una riga a parte, non nel riquadro "Non ho trovato tutto" (guida §33.7).
 
 "Ascolta questa parte": l'app apre Nuova lezione con `argomento` = titolo della sezione e gli stessi `materiali` dello schema.
 

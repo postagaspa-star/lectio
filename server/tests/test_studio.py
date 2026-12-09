@@ -345,6 +345,14 @@ def test_schema_vero_con_foto_controllate(client, auth, servizi, server):
     usate = [x["model"] for p, x in server.chiamate if p == "/v1/chat/completions"]
     # 1.3.3: Medium fa solo il piano e la sua rilettura; parti, aggiunte e quadro li scrive Small 4.
     assert usate.count("mistral-medium-latest") == 2 and "mistral-small-latest" in usate
+    # 1.6.4: con 1 foto su 3 si chiedono altri soggetti, una volta, dicendo quelli già cercati; Augusto non si ricerca.
+    elenchi = [c["messages"][1]["content"] for p, c in server.chiamate
+               if p == "/v1/chat/completions" and isinstance(c["messages"][1]["content"], str) and "Elenca le immagini" in c["messages"][1]["content"]]
+    assert len(elenchi) == 1 and "già cercati" in elenchi[0] and "Augusto" in elenchi[0].split("già cercati")[1]
+    sguardi = [c["messages"][1]["content"][0]["text"] for p, c in server.chiamate
+               if p == "/v1/chat/completions" and isinstance(c["messages"][1]["content"], list)]
+    # Due sguardi: quello dello schema e quello di "Cambia foto".
+    assert len(sguardi) == 2 and all("cercato come «Augusto statua»" in x and "pagina" in x for x in sguardi)
 
 
 def test_ricerca_foto_troppo_lunga_si_accorcia():
@@ -374,6 +382,40 @@ def test_foto_che_non_mostra_il_soggetto_non_entra(client, auth, servizi, server
     _, d = schema_pronto(client, auth, servizi)
     assert "immagine" not in [b["tipo"] for s in d["contenuto"]["sezioni"] for b in s["blocchi"]]
     assert d["contenuto"]["avvisi"] == ["Non ho trovato foto sicure per questo schema."]
+
+
+@pagamento
+def test_foto_di_una_pagina_non_entra_anche_se_il_controllo_dice_si(client, auth, servizi, server):
+    """1.6.4: per "Mitologiche" era entrata la foto di una pagina di dizionario con il disegno di Vulcano."""
+    server.cosa_si_vede = "Una pagina di un vecchio dizionario con un disegno"
+    _, d = schema_pronto(client, auth, servizi)
+    assert "immagine" not in [b["tipo"] for s in d["contenuto"]["sezioni"] for b in s["blocchi"]]
+    assert d["contenuto"]["avvisi"] == ["Non ho trovato foto sicure per questo schema."]
+
+
+def test_pagina_o_soggetto_scritto():
+    from app.immagini import e_una_pagina
+
+    assert e_una_pagina("Pagina di un dizionario spagnolo con Vulcano", "Mitologiche")
+    assert e_una_pagina("un libro aperto", "Tristi tropici") and e_una_pagina("Enciclopedia illustrata", "Ruth Benedict")
+    assert not e_una_pagina("Ritratto in bianco e nero di una donna", "Margaret Mead")
+    # Se il soggetto è proprio uno scritto, la pagina va bene.
+    assert not e_una_pagina("pagina miniata di un manoscritto", "Codice Manesse")
+    assert not e_una_pagina("prima pagina di un giornale", "Il giornale L'Unità")
+
+
+def test_prompt_delle_foto_soggetti_fotografabili_e_nomi_internazionali():
+    from app import prompt_studio
+
+    piano = {"sezioni": [{"titolo": "Lo strutturalismo", "concetti": ["Lévi-Strauss", "Mitologiche"]}]}
+    testo = prompt_studio.messaggi_schema_immagini(piano, "Antropologia", 3, ["Mitologiche", "Ciambuli"])[1]["content"]
+    assert "Mai il titolo di un libro" in testo and "scegli il suo autore" in testo
+    assert "Wikimedia Commons" in testo and "non tradotti in italiano" in testo and "Chambri people" in testo
+    assert "Mitologiche; Ciambuli" in testo.split("già cercati")[1]
+    assert "già cercati" not in prompt_studio.messaggi_schema_immagini(piano, "Antropologia", 3)[1]["content"]
+    sguardo = prompt_studio.messaggi_guarda_foto("Mitologiche", "AAAA", "Mitologiche Lévi-Strauss")[1]["content"][0]["text"]
+    assert "cercato come «Mitologiche Lévi-Strauss»" in sguardo and "sempre no se è la foto di una pagina" in sguardo
+    assert "cercato come" not in prompt_studio.messaggi_guarda_foto("Augusto", "AAAA", "augusto")[1]["content"][0]["text"]
 
 
 @pagamento

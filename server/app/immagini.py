@@ -120,6 +120,17 @@ def _valida_sguardo(o: dict) -> list[str]:
     return [] if isinstance(o.get("mostra"), bool) else ['serve "mostra", vero o falso']
 
 
+# 1.6.4: il controllo aveva detto sì alla foto di una pagina di dizionario (con il disegno di Vulcano) per "Mitologiche".
+# Se dice di vedere una pagina, la foto non entra, a meno che il soggetto sia proprio uno scritto (un codice, una lettera…).
+_PAGINA = re.compile(r"\b(?:pagin[ae]|dizionari|enciclopedi|vocabolari|giornal[ei]|quotidian|libr[oi] apert|testo stampat)", re.I)
+_SOGGETTO_SCRITTO = re.compile(r"\b(?:codic|manoscritt|bibbi|minia|giornal|pagin|libr[oi]\b|papir|pergamen|edit|letter|"
+                               r"document|dizionar|enciclopedi|vocabolari|incunabol|stamp)", re.I)
+
+
+def e_una_pagina(cosa_si_vede: str, soggetto: str) -> bool:
+    return bool(_PAGINA.search(cosa_si_vede or "")) and not _SOGGETTO_SCRITTO.search(soggetto or "")
+
+
 def trova_foto(ctx, soggetto: str, ricerca: str, escluse: set[str], *, materia_id, riferimento, prima=None) -> dict | None:
     """La prima foto con licenza libera che mostra davvero il soggetto: {"jpeg", "url", "credito"}."""
     foto = ctx.foto
@@ -140,14 +151,17 @@ def trova_foto(ctx, soggetto: str, ricerca: str, escluse: set[str], *, materia_i
             try:
                 risposta = ai.chiedi_json(
                     cassa=ctx.cassa, fornitore=ctx.testo, compito="foto",
-                    messaggi=prompt_studio.messaggi_guarda_foto(soggetto, base64.b64encode(piccola).decode("ascii")),
+                    messaggi=prompt_studio.messaggi_guarda_foto(soggetto, base64.b64encode(piccola).decode("ascii"), ricerca),
                     modello=ctx.settings.modello_piano, valida=_valida_sguardo, max_token=80, cosa="Controllo di una foto",
                     dati={}, materia_id=materia_id, prima_di_ogni_chiamata=prima, riferimento=riferimento,
                 )
             except (ErroreFornitore, ai.RispostaNonUsabile) as e:
                 log.warning("foto non controllata (%s)", type(e).__name__)
                 return None
-            if risposta["mostra"]:
+            vista = str(risposta.get("cosa_si_vede") or "")
+            if risposta["mostra"] and e_una_pagina(vista, soggetto):
+                log.info("foto scartata: è una pagina (%s)", vista[:60])
+            elif risposta["mostra"]:
                 return {"jpeg": jpeg, "url": voce.url, "credito": voce.credito[:160]}
             if guardate >= FOTO_GUARDATE_PER_SOGGETTO:
                 return None

@@ -741,15 +741,19 @@ class PreparazioneSchema:
                 "blocchi": [{"tipo": "tabella", "fonti": [], "titolo": None, "intestazione": [_corto(c, 60) for c in _lista(riveduto.get("intestazione"))],
                              "righe": righe}]}
 
-    def _altri_soggetti(self, piano: dict) -> list[dict]:
-        """Il piano non ne ha indicate: le foto sono obbligatorie, quindi si chiede apposta."""
+    def _altri_soggetti(self, piano: dict, stato: dict) -> list[dict]:
+        """Il piano non ne ha indicate, o quelle indicate non bastano (1.6.4): le foto sono obbligatorie, quindi si
+        chiedono altri soggetti, diversi da quelli già cercati."""
         lettura = self.c.leggi("lettura.json")
         voluti = quante_immagini(self.riga["livello"], self.riga["indicazioni"])
-        o = self._chiedi("schema_immagini", prompt_studio.messaggi_schema_immagini(piano, lettura["argomento"], voluti),
+        gia = list(dict.fromkeys(x["soggetto"] for x in (piano.get("immagini") or []) + stato["foto"]))
+        o = self._chiedi("schema_immagini", prompt_studio.messaggi_schema_immagini(piano, lettura["argomento"], voluti, gia),
                          self.ctx.settings.modello_piano, lambda x: [] if isinstance(x.get("immagini"), list) else ['serve "immagini"'],
                          700, "Schema · foto da cercare", {})
         altro = tuple(x["titolo"] for x in piano["sezioni"]) + tuple(piano["concetti"])
-        return foto_valide(o["immagini"], len(piano["sezioni"]), _vocabolario(lettura, altro))
+        cercati = {s.casefold() for s in gia}
+        return [f for f in foto_valide(o["immagini"], len(piano["sezioni"]), _vocabolario(lettura, altro))
+                if f["soggetto"].casefold() not in cercati]
 
     def _immagini(self) -> None:
         stato = self.c.leggi("immagini.json") or {"foto": [], "candidati": None, "avvisi": []}
@@ -758,7 +762,7 @@ class PreparazioneSchema:
         if stato["candidati"] is None:
             stato["candidati"] = list(piano["immagini"])
             if not stato["candidati"] and voluti and self.ctx.foto is not None:
-                stato["candidati"], stato["altri"] = self._altri_soggetti(piano), True
+                stato["candidati"], stato["altri"] = self._altri_soggetti(piano, stato), True
         if voluti == 0:
             stato["candidati"] = []
         if self.ctx.foto is None:
@@ -770,10 +774,11 @@ class PreparazioneSchema:
         cercati = 0
         while len(stato["foto"]) < voluti:
             if not stato["candidati"]:
-                # Le foto sono obbligatorie: se di quelle del piano non se n'è trovata nessuna, si chiede apposta, una volta.
-                if stato["foto"] or stato.get("altri") or not stato.get("provate"):
+                # Le foto sono obbligatorie: se con quelle del piano non bastano, si chiedono altri soggetti, una volta
+                # (fino alla 1.6.3 solo se non se n'era trovata nessuna).
+                if stato.get("altri") or not stato.get("provate"):
                     break
-                stato["candidati"], stato["altri"] = self._altri_soggetti(piano), True
+                stato["candidati"], stato["altri"] = self._altri_soggetti(piano, stato), True
                 self.c.scrivi("immagini.json", stato)
                 continue
             self.avanza("immagini", len(stato["foto"]), voluti, f"Cerco le foto, {len(stato['foto']) + 1} di {voluti}")

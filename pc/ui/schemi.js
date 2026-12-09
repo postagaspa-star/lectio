@@ -380,8 +380,10 @@
         mancanze.nota ? h('p', null, mancanze.nota) : null,
         mancanze.mancanti.length ? h('div', null, h('span', { class: 'forte-nota' }, 'Questi punti nei tuoi documenti sono solo nominati, non spiegati:'),
           h('ul', null, mancanze.mancanti.map((t) => h('li', null, t)), mancanze.altri ? h('li', null, 'e altri ' + mancanze.altri) : null)) : null,
-        mancanze.avvisi.map((t) => h('p', null, t)),
         h('button', { type: 'button', class: 'pulsante bianco', 'data-azione': 'aggiungi-materiale', onclick: () => A.apriAggiungi(m) }, 'Aggiungi materiale')) : null;
+      // 1.5.3: le foto mancanti non sono un buco nel contenuto: una riga a parte, senza "Aggiungi materiale".
+      const avvisiFoto = L.avvisiSchema(s);
+      const fotoNota = avvisiFoto.length ? h('div', { class: 'sch-avviso-foto', 'data-nota': 'foto' }, icona('foto'), h('span', null, avvisiFoto.join(' '))) : null;
 
       const fatti = (s.riassunti && s.riassunti.fatti) || [];
       const ultimo = L.ultimoRiassunto(fatti);
@@ -432,6 +434,7 @@
         h('div', { class: 'sch-titoli' }, h('h1', null, s.titolo || s.argomento), h('span', { class: 'sottotitolo', 'data-riassunto': 'schema' }, L.riassuntoSchema(s))),
         sg.el,
         nota,
+        fotoNota,
         pillolaIndice,
         sezioni.map(disegnaParte),
         finale);

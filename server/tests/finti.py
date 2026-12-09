@@ -160,6 +160,7 @@ class ServerFinto:
         self.mancanti: list[str] = []  # i concetti che il controllo di copertura dice mancare
         self.tronca = 0  # quante risposte di chat dare tagliate a metà, come quando finiscono i token
         self.foto_buona = True
+        self.cosa_si_vede = "il soggetto"  # 1.6.4: quello che il controllo dice di vedere
         self.piano_senza_foto = False
         self.chiarimento = None
         self.simulata = None
@@ -290,7 +291,7 @@ class ServerFinto:
                                     "fonti": ids[:1]}],
                        "carte": [{"domanda": "Dove furono sconfitte le legioni?", "risposta": "A Teutoburgo."}]}
         elif "Guarda la foto." in primo:
-            oggetto = {"mostra": self.foto_buona, "cosa_si_vede": "il soggetto"}
+            oggetto = {"mostra": self.foto_buona, "cosa_si_vede": self.cosa_si_vede}
         elif "Prepara il PIANO di uno schema di ripasso" in primo:
             oggetto = {"titolo": "Augusto sul quaderno", "forma": "capitoli",
                        "sezioni": [{"titolo": "Il principato", "punti": ["P1"]}, {"titolo": "Il senato", "punti": ["P2"]}],

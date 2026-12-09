@@ -1302,13 +1302,19 @@
   }
 
   /** §33.7: cosa dire di quello che manca. null se è tutto a posto (la scheda non esiste). */
+  /** Quello che manca nel contenuto (la nota e i punti solo nominati). 1.5.3: gli avvisi delle foto stanno a parte. */
   function mancanzeSchema(s) {
     const c = (s && s.contenuto) || {};
     const mancanti = ((c.copertura && c.copertura.mancanti) || []).filter(Boolean);
-    const avvisi = (c.avvisi || []).filter(Boolean);
     const nota = (s && s.nota) || null;
-    if (!nota && !mancanti.length && !avvisi.length) return null;
-    return { nota, mancanti: mancanti.slice(0, 5), altri: Math.max(0, mancanti.length - 5), avvisi };
+    if (!nota && !mancanti.length) return null;
+    return { nota, mancanti: mancanti.slice(0, 5), altri: Math.max(0, mancanti.length - 5) };
+  }
+
+  /** 1.5.3: gli avvisi dello schema (oggi solo sulle foto: "Ho trovato solo 3 foto sicure su 5"). */
+  function avvisiSchema(s) {
+    const c = (s && s.contenuto) || {};
+    return (c.avvisi || []).filter(Boolean);
   }
 
   /** Il nome del file da proporre per un PDF: niente caratteri che Windows non vuole. */
@@ -2144,7 +2150,7 @@
     creaSequenza, voceDi, statoVoci, sceltaVoce, etichettaPrepara, prontaIn,
     estensione, controllaFile, eImmagine, righe, testoInterrogazione, codiceValido, prof, plurale, sottoMateria, basataSu, leggiRotta,
     FORME_SCHEMA, LIVELLI_SCHEMA, SPUNTI_SCHEMA, TIPI_BLOCCO, BLOCCHI_CHIARIBILI, pezziGrassetto, senzaGrassetto, blocchiNoti, passaggioDelBlocco, fontiDelBlocco, segnoFonti, segniDeiBlocchi, testaOpera,
-    minutiLettura, nomeForma, nomeLivello, riassuntoSchema, percentualeLavoro, statoRigaSchema, mancanzeSchema, nomeFilePdf,
+    minutiLettura, nomeForma, nomeLivello, riassuntoSchema, percentualeLavoro, statoRigaSchema, mancanzeSchema, avvisiSchema, nomeFilePdf,
     SPUNTI_CHIARIMENTO, MASSIMO_DOMANDA, CONTATORE_DOMANDA_DA, costoChiarimento, etichettaMinuto,
     ESITI_LAMPO, minutiLampo, fraseLampo, fraseFineRipasso,
     DURATE_SIMULATA, esitoSimulata, voto, statoRigaSimulata, testoTempo, riassuntoSimulata, rispostaFatta, contaRisposte, unisciRisposte, frasePunti, fraseOltreTempo, puntiDomanda, riepilogoData,

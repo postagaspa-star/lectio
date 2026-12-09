@@ -74,6 +74,11 @@ test('schema: stati delle righe e quello che manca', () => {
   assert.equal(m.nota, 'Manca il libro');
   assert.equal(m.mancanti.length, 5);
   assert.equal(m.altri, 2);
+  // 1.5.3: le foto mancanti non sono "Non ho trovato tutto": stanno negli avvisi, a parte.
+  const soloFoto = { contenuto: { copertura: { mancanti: [] }, avvisi: ['Ho trovato solo 3 foto sicure su 5.'] } };
+  assert.equal(L.mancanzeSchema(soloFoto), null);
+  assert.deepEqual(L.avvisiSchema(soloFoto), ['Ho trovato solo 3 foto sicure su 5.']);
+  assert.deepEqual(L.avvisiSchema({ contenuto: {} }), []);
 });
 
 test('nome del PDF senza i caratteri che Windows non vuole', () => {
@@ -220,6 +225,31 @@ test('lettura dello schema: tutti i blocchi, grassetto vero, fonti, indice, nien
   assert.doesNotMatch(p.q('.schema-contenitore').textContent, /intelligenza artificiale|generato|modello linguistico|\bAI\b|\bIA\b/i);
   p.clic(p.q('[data-segno="fonte"]'));
   await p.aspetta(() => p.q('.capito-fonte') || p.s.chiamate('GET', '/server/api/materiale/').length === 1);
+});
+
+test('schema 1.5.3: le foto mancanti sono una riga a parte, non "Non ho trovato tutto" con Aggiungi materiale', opz, async () => {
+  // Con i punti mancanti: il riquadro arancione resta per quelli, la riga delle foto sta fuori.
+  const p = await apri('#schema/3');
+  await p.aspetta(() => p.q('.sch-parte'));
+  assert.match(p.q('[data-nota="mancanze"]').textContent, /Le riforme dell'esercito/);
+  assert.doesNotMatch(p.q('[data-nota="mancanze"]').textContent, /foto/);
+  assert.match(p.q('[data-nota="foto"]').textContent, /Per la parte 3 non ho trovato una foto giusta/);
+  assert.equal(p.q('[data-nota="foto"] [data-azione="aggiungi-materiale"]'), null);
+});
+
+test('schema 1.5.3: con tutto il contenuto e solo foto mancanti niente riquadro arancione', opz, async () => {
+  // Come lo schema 16 (8/12): tutto il contenuto c'è, mancano solo due foto.
+  const p = await apri('#schema/3', {}, (s) => {
+    const x = s.esempio.richiesta('GET', '/server/api/schemi/3').dati;
+    x.nota = null;
+    x.contenuto.copertura.mancanti = [];
+    x.contenuto.avvisi = ['Ho trovato solo 3 foto sicure su 5.'];
+    s.risposta = (m, q) => (m === 'GET' && q === '/server/api/schemi/3' ? [200, x] : undefined);
+  });
+  await p.aspetta(() => p.q('.sch-parte'));
+  assert.equal(p.q('[data-nota="mancanze"]'), null);
+  assert.doesNotMatch(p.testo(), /Non ho trovato tutto/);
+  assert.equal(p.q('[data-nota="foto"]').textContent, 'Ho trovato solo 3 foto sicure su 5.');
 });
 
 test('schema: un tipo di blocco sconosciuto si salta senza rompere la pagina', opz, async () => {

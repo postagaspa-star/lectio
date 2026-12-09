@@ -707,17 +707,21 @@ didascalia resta.
 
 ### 33.7 Quando qualcosa non si è trovato
 
-Se `nota`, `copertura.mancanti` o `avvisi` hanno contenuto: subito sotto il titolo una scheda con fondo avviso
+Se `nota` o `copertura.mancanti` hanno contenuto: subito sotto il titolo una scheda con fondo avviso
 tenue, raggio 18, padding
 14/16, testo avviso:
 - icona `domanda`, "Non ho trovato tutto" 16/800;
 - `nota` 15/500; poi "Questi punti nei tuoi documenti sono solo nominati, non spiegati:" 15/700 con `mancanti` a punti
   (al massimo 5, poi "e altri 3"). Dalla 1.3.1 `mancanti` sono i punti segnati nei documenti di cui i documenti non dicono
   abbastanza per spiegarli (contratto 18);
-- `avvisi` uno per riga 15/500;
 - pulsante secondario **Aggiungi materiale** (apre il foglio della sezione 5).
 
-Se è tutto a posto questa scheda non esiste, e neanche il conteggio dei concetti.
+`avvisi` (oggi solo sulle foto: "Ho trovato solo 3 foto sicure su 5.") dal computer 1.5.3 non stanno in quella scheda: le foto
+mancanti non sono un buco nel contenuto e aggiungere materiale non servirebbe. Sono una riga a parte sotto la scheda (o
+sotto il titolo, se la scheda non c'è): icona `foto` 18, testo 14/600 colore tenue, senza pulsanti. Richiesta di Andrea del
+9/12/2026 dopo l'avviso arancione dello schema 16.
+
+Se è tutto a posto né la scheda né la riga esistono, e neanche il conteggio dei concetti.
 
 ### 33.8 Indice e posizione
 
