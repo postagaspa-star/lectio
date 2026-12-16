@@ -7,6 +7,8 @@ da una persona. Il prompt lo chiede, ma non basta: qui si controlla con delle re
 
 import re
 
+from . import romani
+
 ELENCO_PER_PROMPT = """Lingua: deve sembrare scritto da una persona normale, mai da un programma. Non usare mai:
 - "è importante notare", "vale la pena", "va sottolineato", "in conclusione", "in sintesi", "per riassumere";
 - "cruciale", "un vero e proprio", "a tutti gli effetti", "gioca un ruolo", "svolge un ruolo chiave", "affonda le \
@@ -262,7 +264,7 @@ def in_parole(n: int) -> str:
 def numeri_a_voce(testo: str) -> str:
     """Per la voce: le cifre del testo scritto diventano parole (1.3.5). Il testo si scrive in cifre
     perché così si controlla con il libro; a voce, la conversione fatta qui non sbaglia."""
-    t = testo or ""
+    t = romani.a_voce(testo or "")  # 1.9.1: "Innocenzo III" → "Innocenzo terzo"
     t = re.sub(r"(?<![\w.,])(\d{1,4})\s*-\s*(\d{1,4})(?!\w|[.,]\d)", r"\1, \2", t)  # 1096-1099: mai letto "meno"
     t = re.sub(r"(\d)\s*%", r"\1 per cento", t)
 

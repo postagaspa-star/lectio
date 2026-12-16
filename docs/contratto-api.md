@@ -355,6 +355,10 @@ simulate restano su Medium. OCR `mistral-ocr-3`
 `POST https://<regione>.tts.speech.microsoft.com/cognitiveservices/v1` con SSML,
 `X-Microsoft-OutputFormat: audio-24khz-48kbitrate-mono-mp3`.
 
+**Numeri romani (1.9.1).** Il testo a schermo resta «Innocenzo III», «l'XI secolo»; la voce riceve «Innocenzo terzo», «l'undicesimo
+secolo» (`romani.a_voce`, chiamata da `stile.numeri_a_voce`). Le lettere sole (I, V, X) diventano numeri solo accanto a un nome di re o
+papa, o a parole come secolo, guerra, canto: «I Comuni» resta un articolo, «V = R per I» una formula.
+
 ## 10. Oggi
 
 `GET /api/oggi` →
