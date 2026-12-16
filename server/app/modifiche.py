@@ -4,13 +4,17 @@ si cambiano senza rifarli da capo.
 Come lavora una modifica con l'AI:
 1. schemi e lezioni: il piano della modifica. Il modello di scrittura legge TUTTE le parti (testo compreso) e la
    richiesta e dice che cosa fare di ognuna: riscriverla con un compito preciso, toglierla, oppure unirci il contenuto
-   di altre parti (che di solito si tolgono). Se lo studente ha indicato delle parti, si toccano solo quelle.
+   di altre parti (che di solito si tolgono). Se lo studente ha indicato delle parti si toccano quelle; un'altra solo se
+   il suo contenuto va dentro una di quelle (1.8.0, contratto 28.8).
    Riassunti e verifiche no: lì il modello vede tutto e risponde con le parti che cambia e quelle da togliere; una
    mappa è un pezzo solo e si riscrive intera;
 2. ogni parte si riscrive con il modello di scrittura partendo dalla STESSA richiesta della prima volta (stessi
    documenti, stesse regole), poi la versione di adesso come risposta del modello, poi il suo compito (con il testo
    delle parti da unire);
 3. il solito controllo sui documenti (controllo.rivedi);
+   poi (1.8.0) la rilettura della modifica intera: il modello confronta richiesta, testo di prima e testo nuovo, e le parti
+   con un problema si riscrivono, al massimo due volte. Quello che resta si dice nella nota. Vale per schemi, riassunti e
+   lezioni (prima della voce);
 4. la versione di adesso si mette da parte (versioni) e si scrive quella nuova, tutto in una transazione: le parti
    tolte spariscono e le altre si rinumerano. La nota per lo studente comincia con quello che Lectio ha fatto davvero
    (parti tolte e unite), poi le note del modello.
@@ -57,8 +61,12 @@ FRASE_VECCHIA = "Questa cosa è stata fatta con una versione vecchia di Lectio e
 FRASE_CAMBIATA = "Nel frattempo è cambiata: la modifica non si può più mettere. Tocca Lascia stare e riprova."
 CARATTERI_SEZIONE = 16_000
 MARGINE_TAGLIO = 0.05
-CARATTERI_PARTE_PIANO = 2_500  # quanto testo di ogni parte vede il piano della modifica
-CARATTERI_PIANO = 40_000
+# Il piano e la rilettura vedono il testo intero: con 2.500 caratteri a parte (fino alla 1.7.2) il piano non sapeva che cosa
+# c'era nella seconda metà di una parte lunga, e "metti tutto nel capitolo 11" veniva a metà (modifica 15 del 16/12).
+CARATTERI_PARTE_PIANO = 12_000
+CARATTERI_PIANO = 120_000
+GIRI_DI_CORREZIONE = 2
+COMPITO_MASSIMO = prompt_studio.COMPITO_MASSIMO
 
 
 def cartella(dati_dir: str, modifica_id: int) -> Path:
@@ -259,46 +267,132 @@ def dove_sono(brani: list[dict]) -> str:
 
 # --------------------------------------------------------------------------- il piano della modifica
 
-def pulisci_piano(o: dict, numeri: list[int], scelte: list[int], fisse=()) -> dict:
-    """La risposta del piano, ripulita: solo parti che esistono (e, se lo studente ne ha indicate, solo quelle), una
-    azione per parte, mai tutte tolte, mai tolta una parte fissa. Le parti da unire diventano numeri validi."""
-    ammesse = set(scelte or numeri)
+def _numeri_validi(lista, numeri) -> list[int]:
+    uscita = []
+    for m in lista if isinstance(lista, list) else []:
+        try:
+            m = int(m)
+        except (TypeError, ValueError):
+            continue
+        if m in numeri and m not in uscita:
+            uscita.append(m)
+    return uscita
+
+
+def _riga(v, massimo: int) -> str | None:
+    testo = " ".join(str(v or "").split())
+    return testo[:massimo] if testo and testo.lower() not in ("null", "none", "nessuna", "nessuno") else None
+
+
+def pulisci_piano(o: dict, numeri: list[int], scelte: list[int], fisse=(), quadro: int | None = None) -> dict:
+    """La risposta del piano, ripulita: solo parti che esistono, una azione per parte, mai tutte tolte, mai tolta una parte
+    fissa. Se lo studente ha indicato delle parti si toccano quelle; un'altra entra (e finisce in "oltre") solo se il suo
+    contenuto va dentro una di quelle indicate: "metti tutto nel capitolo 11" prende anche dal 15 e dal 16. Dal `quadro`
+    d'insieme non si prende niente: ripete apposta le altre parti."""
+    azioni: dict[int, dict] = {}
+    for x in o.get("parti") or []:
+        n = _numeri_validi([x.get("n")], numeri) if isinstance(x, dict) else []
+        if n and n[0] not in azioni:
+            azioni[n[0]] = x
+
+    def via(x: dict) -> bool:
+        return str(x.get("azione") or "").strip().lower() == "togli"
+
+    def da_unire(x: dict) -> list[int]:
+        return [m for m in _numeri_validi(x.get("unisci"), numeri) if m != quadro]
+
+    ammesse, oltre = set(scelte or numeri), []
+    if scelte:
+        for n in scelte:
+            if n in azioni and not via(azioni[n]):
+                oltre += [m for m in da_unire(azioni[n]) if m not in ammesse and m not in oltre]
+        ammesse |= set(oltre)
     riscrivi: dict[str, dict] = {}
     togli: list[int] = []
     note: list[str] = []
-    for x in o.get("parti") or []:
-        if not isinstance(x, dict):
+    for n, x in azioni.items():
+        if n not in ammesse:
             continue
-        try:
-            n = int(x.get("n"))
-        except (TypeError, ValueError):
-            continue
-        if n not in ammesse or str(n) in riscrivi or n in togli:
-            continue
-        azione = str(x.get("azione") or "").strip().lower()
-        if azione == "togli":
+        if via(x):
             if n in fisse:
                 note.append(f"La parte {n} non si può togliere: l'ho lasciata.")
             else:
                 togli.append(n)
             continue
-        unisci = []
-        for m in x.get("unisci") or []:
-            try:
-                m = int(m)
-            except (TypeError, ValueError):
-                continue
-            if m != n and m in ammesse and m not in unisci:
-                unisci.append(m)
-        compito = " ".join(str(x.get("compito") or "").split())[:1200] or None
-        riscrivi[str(n)] = {"compito": compito, "unisci": unisci}
-    togli = [n for n in togli if str(n) not in riscrivi]
+        riscrivi[str(n)] = {"compito": _riga(x.get("compito"), COMPITO_MASSIMO), "titolo": _riga(x.get("titolo"), TITOLO_MASSIMO),
+                            "unisci": [m for m in da_unire(x) if m != n and m in ammesse]}
     if len(togli) >= len(numeri):
         raise ErroreLezione("Con questa modifica non resterebbe nessuna parte: scrivi la richiesta in un altro modo.")
-    nota = " ".join(str(o.get("nota") or "").split())
-    if nota and nota.lower() not in ("null", "none", "nessuna"):
-        note.append(nota[:300])
-    return {"riscrivi": riscrivi, "togli": togli, "note": note}
+    nota = _riga(o.get("nota"), 300)
+    controlli = [y for y in (_riga(x, 300) for x in (o.get("controlli") if isinstance(o.get("controlli"), list) else [])) if y]
+    return {"riscrivi": riscrivi, "togli": togli, "note": note + ([nota] if nota else []), "vuole": _riga(o.get("vuole"), 500),
+            "controlli": controlli[:8], "oltre": sorted(m for m in oltre if str(m) in riscrivi or m in togli)}
+
+
+def numero_quadro(contenuto: dict, piano: dict | None) -> int | None:
+    """Il numero del quadro d'insieme: l'ultima parte, una tabella sola, che nel piano dello schema non c'è."""
+    ultima = max(contenuto.get("sezioni") or [], key=lambda s: s["n"], default=None)
+    if ultima is None:
+        return None
+    blocchi = [b for b in ultima["blocchi"] if b.get("tipo") != "immagine"]
+    titolo = ultima.get("titolo_piano") or ultima["titolo"]
+    if len(blocchi) != 1 or blocchi[0].get("tipo") != "tabella" or any(x["titolo"] == titolo for x in (piano or {}).get("sezioni") or []):
+        return None
+    return ultima["n"]
+
+
+def frase_oltre(titoli: dict[int, str], oltre: list[int]) -> str | None:
+    """Le parti toccate che lo studente non aveva scelto."""
+    if not oltre:
+        return None
+    nomi = cartine.elenco([f"«{titoli.get(n) or f'parte {n}'}»" for n in oltre])
+    return f"Per fare tutto ho toccato anche {nomi}, che non avevi scelto."
+
+
+def anni_in_ordine(testo: str) -> str:
+    """Gli anni di una parte nell'ordine in cui si leggono, con i punti dove si torna indietro: il modello che rilegge una
+    modifica non se ne accorge sempre da solo."""
+    pezzi, prima = [], None
+    for riga in testo.split("\n"):
+        for anno in cartine.anni_in(riga):
+            if anno != prima:
+                pezzi.append(f"{anno} (torna indietro)" if prima is not None and anno < prima else str(anno))
+                prima = anno
+    return ", ".join(pezzi)
+
+
+def rimetti_immagini(prima: dict[int, dict], nuove: dict[int, dict], riscrivi: dict[int, dict]) -> None:
+    """Quando il testo passa da una parte all'altra le immagini lo seguono: ognuna va dopo il blocco che parla di quella
+    cosa, anche se la parte dov'era non c'è più. `prima` e `nuove`: numero → sezione."""
+    for s in nuove.values():
+        s["blocchi"] = [b for b in s["blocchi"] if b.get("tipo") != "immagine"]
+    dove = {m: n for n, a in riscrivi.items() for m in a.get("unisci") or []}
+    for n in sorted(prima):
+        for i, b in enumerate(prima[n]["blocchi"]):
+            if b.get("tipo") != "immagine":
+                continue
+            soggetto = str(b.get("didascalia") or "").split(",")[0]
+            possibili = list(dict.fromkeys([x for x in (n, dove.get(n)) if x in nuove] + sorted(nuove)))
+            casa = next((x for x in possibili if cartine.citata(nuove[x]["blocchi"], soggetto) is not None), None)
+            if casa is not None:
+                blocchi = nuove[casa]["blocchi"]
+                blocchi.insert(cartine.posto(blocchi, soggetto), b)
+            elif n in nuove:
+                blocchi = nuove[n]["blocchi"]
+                blocchi.insert(min(i, len(blocchi)), b)
+            elif dove.get(n) in nuove:
+                nuove[dove[n]]["blocchi"].append(b)
+
+
+def testo_json(o) -> str:
+    """Tutte le frasi di un pezzo scritto dal modello, in ordine (per la rilettura delle lezioni)."""
+    if isinstance(o, str):
+        return o
+    if isinstance(o, dict):
+        return "\n".join(x for x in (testo_json(v) for k, v in o.items() if k not in ("fonti", "nota", "tipo", "id", "n")) if x)
+    if isinstance(o, list):
+        return "\n".join(x for x in (testo_json(v) for v in o) if x)
+    return ""
 
 
 def frase_fatti(titoli: dict[int, str], togli: list[int], riscrivi: dict[int, dict]) -> str | None:
@@ -500,9 +594,11 @@ def stima(s, conn: sqlite3.Connection, tipo: str, r, parti: list[int], file_aggi
                 costo += prezzi.costo_testo(medium, int(min(extra, CARATTERI_SEZIONE) / t), 0)
                 costo += prezzi.costo_testo(small, int(min(extra, CARATTERI_SEZIONE) / t), 0)
             minuti += 0.5
-        if len(tutte) > 1 or extra:  # il piano della modifica legge tutte le parti
-            leggere = min(CARATTERI_PIANO, len(tutte) * CARATTERI_PARTE_PIANO) + 3_000 + min(extra, 4_000)
-            costo += prezzi.costo_testo(medium, int(leggere / t), 600)
+        # Il piano della modifica legge tutte le parti; alla fine la rilettura legge quelle di prima e quelle nuove (1.8.0).
+        leggere = min(CARATTERI_PIANO, len(r["contenuto" if tipo == "schema" else "testo"] or ""))
+        if len(tutte) > 1 or extra:
+            costo += prezzi.costo_testo(medium, int((leggere + 6_000 + min(extra, 4_000)) / t), 1_500)
+        costo += 2 * prezzi.costo_testo(medium, int((leggere + 2_500 * len(scelte) + 4_000) / t), 600)
         costo *= 1.3  # una riscrittura dopo il controllo, a volte
         if tipo == "schema" and (cartine.chieste(richiesta) or cartine.foto_chieste(richiesta)):
             costo += s.cassa.stima_cartine(6, st.modello_piano)
@@ -523,7 +619,7 @@ def stima(s, conn: sqlite3.Connection, tipo: str, r, parti: list[int], file_aggi
         costo += prezzi.costo_testo(medium, int((min(lunghezza, 60_000) + 12_000 + lunghezza) / t), int(quota * 1.2 / t) + 300)
         costo += prezzi.costo_testo(small, int((min(lunghezza, 60_000) + quota) / t), 400)
         costo += prezzi.costo_testo(medium, int(extra / t), 0) + prezzi.costo_testo(small, int(extra / t), 0)
-        costo *= 1.3
+        costo *= 1.6  # la rilettura e, a volte, una correzione (1.8.0)
         minuti += 1 + tutto // 20_000
     else:
         domande = json.loads(r["domande"] or "[]")
@@ -672,19 +768,23 @@ class PreparazioneModifica:
             titoli[b["materiale_id"]] = b.get("titolo") or "file"
         return "\n".join(f"«{titoli[m]}»: {_inizio(' '.join(t), 700)}" for m, t in per_file.items())
 
-    def _piano(self, parti: list[dict], cosa: str, fisse: tuple[int, ...] = (), immagini: bool = False) -> dict:
-        """Che cosa fare di ogni parte (schemi e lezioni): {"riscrivi": {n: {"compito", "unisci"}}, "togli": [n]}.
+    def _piano(self, parti: list[dict], cosa: str, fisse: tuple[int, ...] = (), immagini: bool = False,
+               quadro: int | None = None) -> dict:
+        """Che cosa fare di ogni parte (schemi e lezioni): {"riscrivi": {n: {"compito", "titolo", "unisci"}}, "togli": [n]}, più
+        che cosa voleva lo studente ("vuole", "controlli": servono alla rilettura) e le parti toccate "oltre" a quelle scelte.
         Lo decide il modello di scrittura leggendo TUTTE le parti, testo compreso, e la richiesta: così "togli la 11 e
         mettila nella 5" si può fare, e ogni parte riceve il suo compito invece della richiesta intera. Si salva (Riprova
         non lo ripaga). Se il modello non risponde bene si fa come prima: le parti scelte (o tutte), con la richiesta.
-        `immagini`: uno schema, dove si possono aggiungere foto e cartine ("immagini": {"cartine", "foto"})."""
+        `immagini`: uno schema, dove si possono aggiungere foto e cartine ("immagini": {"cartine", "foto"}).
+        `quadro`: la parte che riassume tutto lo schema (non è un doppione)."""
         numeri = [p["n"] for p in parti]
         scelte = [n for n in numeri if n in self.parti] if self.parti else []
         if self.parti and not scelte:
             raise ErroreLezione("Le parti scelte non ci sono più: riapri e scegli di nuovo.")
         fatto = self.c.leggi("piano-modifica.json")
         if fatto is None:
-            base = {"riscrivi": {str(n): {"compito": None, "unisci": []} for n in (scelte or numeri)}, "togli": [], "note": []}
+            base = {"riscrivi": {str(n): {"compito": None, "titolo": None, "unisci": []} for n in (scelte or numeri)}, "togli": [],
+                    "note": []}
             fatto = base
             vuole = cartine.volute({}, self.richiesta) if immagini else {}
             if any(vuole.values()):  # se il piano non risponde si mettono le immagini e il testo resta com'è
@@ -692,16 +792,16 @@ class PreparazioneModifica:
             if len(numeri) > 1 or self.file or any(vuole.values()):
                 self.avanza("scelta", frase="Decido che cosa cambiare")
                 quanto = max(400, min(CARATTERI_PARTE_PIANO, CARATTERI_PIANO // max(1, len(parti))))
-                per_modello = [{"n": p["n"], "titolo": p["titolo"], "testo": _inizio(p["testo"], quanto)} for p in parti]
+                per_modello = [{"n": p["n"], "titolo": p["titolo"], "testo": p["testo"][:quanto]} for p in parti]
 
                 def valida(o: dict) -> list[str]:
                     return [] if isinstance(o.get("parti"), list) else ['serve "parti", la lista delle azioni']
 
                 try:
                     o = self._chiedi("modifica_piano", prompt_studio.messaggi_piano_modifica(
-                        cosa, per_modello, self.richiesta, self._inizio_file(), scelte, list(fisse), immagini), valida, 1500,
+                        cosa, per_modello, self.richiesta, self._inizio_file(), scelte, list(fisse), immagini, quadro), valida, 4000,
                         "Modifica · piano", {"numeri": scelte or numeri, "fisse": list(fisse)})
-                    pulito = pulisci_piano(o, numeri, scelte, fisse)
+                    pulito = pulisci_piano(o, numeri, scelte, fisse, quadro)
                     vuole = cartine.volute(o, self.richiesta) if immagini else {}
                     if any(vuole.values()):
                         pulito["riscrivi"] = {n: a for n, a in pulito["riscrivi"].items()
@@ -716,7 +816,85 @@ class PreparazioneModifica:
         for nota in fatto.get("note") or []:
             self._segna_nota(nota)
         return {"riscrivi": {int(k): v for k, v in fatto["riscrivi"].items()}, "togli": [int(n) for n in fatto["togli"]],
-                "immagini": fatto.get("immagini") or {}}
+                "immagini": fatto.get("immagini") or {}, "vuole": fatto.get("vuole"), "controlli": fatto.get("controlli") or [],
+                "oltre": fatto.get("oltre") or []}
+
+    # --- la rilettura (1.8.0)
+
+    def _rileggi(self, giro: int, mod: dict, parti: list[dict], nuove: dict[int, dict], cosa: str, titoli: bool) -> dict:
+        """La modifica letta tutta insieme: {"problemi": [{"n", "che_cosa", "in_breve"}], "titoli": {n: quello giusto}}.
+        `parti`: com'erano tutte le parti; `nuove`: numero → {"titolo", "testo"} di quelle riscritte."""
+        fatto = self.c.leggi(f"rilettura-{giro}.json")
+        if fatto is not None:
+            return fatto
+        dove = {m: n for n, a in mod["riscrivi"].items() for m in a.get("unisci") or []}
+        toccate = set(nuove) | set(mod["togli"]) | set(dove)
+        prima = [p for p in parti if p["n"] in toccate]
+        dopo = [{"n": n, **nuove[n]} for n in sorted(nuove)]
+        spazio = max(0, CARATTERI_PIANO - sum(len(p["testo"]) for p in prima + dopo))
+        altre = [p for p in parti if p["n"] not in toccate]
+        quanto = min(CARATTERI_PARTE_PIANO, spazio // max(1, len(altre)))
+        altre = [{**p, "testo": p["testo"][:quanto]} for p in altre]
+        quadro = mod.get("quadro")
+        anni = [f"Parte {p['n']}: {a}" for p in dopo if p["n"] != quadro and (a := anni_in_ordine(p["testo"]))]
+
+        def valida(o: dict) -> list[str]:
+            return [] if isinstance(o.get("problemi"), list) else ['serve "problemi", una lista (anche vuota)']
+
+        try:
+            o = self._chiedi("modifica_rilettura", prompt_studio.messaggi_verifica_modifica(
+                cosa, self.richiesta, mod.get("vuole"), mod.get("controlli") or [], prima, dopo, altre, anni, titoli, quadro), valida, 3000,
+                "Modifica · rilettura", {})
+        except ai.RispostaNonUsabile:
+            o = {"problemi": []}  # la modifica c'è: meglio darla senza rilettura che perderla
+        problemi = []
+        for x in o["problemi"]:
+            n = _numeri_validi([x.get("n")], [p["n"] for p in parti]) if isinstance(x, dict) else []
+            n = [dove.get(n[0], n[0])] if n and n[0] not in nuove else n  # una parte tolta: il problema è dove è finita
+            testo = _riga(x.get("che_cosa"), 700) if n else None
+            if testo and n[0] in nuove:
+                problemi.append({"n": n[0], "che_cosa": testo, "in_breve": _riga(x.get("in_breve"), 160)})
+        giusti = {}
+        for x in (o.get("titoli") if titoli and isinstance(o.get("titoli"), list) else []):
+            n = _numeri_validi([x.get("n")], list(nuove)) if isinstance(x, dict) else []
+            titolo = _riga(x.get("titolo"), TITOLO_MASSIMO) if n and n[0] != quadro else None
+            if titolo and titolo != nuove[n[0]]["titolo"]:
+                giusti[str(n[0])] = titolo
+        fatto = {"problemi": problemi[:10], "titoli": giusti}
+        self.c.scrivi(f"rilettura-{giro}.json", fatto)
+        return fatto
+
+    def _ricontrolla(self, mod: dict, parti: list[dict], leggi, correggi, cosa: str, titola=None) -> None:
+        """Rilegge la modifica e fa correggere le parti con un problema, al massimo GIRI_DI_CORREZIONE volte.
+        `leggi()` → le parti riscritte come sono adesso; `correggi(problemi: {n: compito}, giro)` le riscrive;
+        `titola(n, titolo)` mette il titolo giusto a una parte (solo alla prima rilettura: poi i titoli non ballano)."""
+        if not self.ctx.testo.a_pagamento or not mod["riscrivi"]:
+            return
+        for giro in range(1, GIRI_DI_CORREZIONE + 2):
+            self.avanza("controllo", frase="Rileggo la modifica")
+            letto = self._rileggi(giro, mod, parti, leggi(), cosa, titola is not None and giro == 1)
+            problemi = letto["problemi"]
+            for n, titolo in letto["titoli"].items():
+                titola(int(n), titolo)
+            if not problemi:
+                return
+            if giro > GIRI_DI_CORREZIONE:
+                break
+            log.info("modifica %s, rilettura %s: %s problemi", self.id, giro, len(problemi))
+            per_parte: dict[int, list[str]] = {}
+            for x in problemi:
+                per_parte.setdefault(x["n"], []).append(x["che_cosa"])
+            correggi({n: "Correggi questi problemi e lascia com'è tutto il resto:\n" + "\n".join(f"- {y}" for y in testi)
+                      for n, testi in sorted(per_parte.items())}, giro)
+        titoli = {n: p["titolo"] for n, p in leggi().items()}
+        for x in problemi[:2]:
+            if x["in_breve"]:
+                self._segna_nota(f"Da ricontrollare in «{titoli[x['n']]}»: {x['in_breve'].rstrip('.')}.")
+
+    def _prima_di(self, mod: dict, parti: list[dict], n: int) -> str:
+        """Com'erano prima una parte e quelle da cui ha preso (per le correzioni)."""
+        quali = {n, *(mod["riscrivi"][n].get("unisci") or [])}
+        return "\n\n".join(f"{p['titolo']}\n{p['testo']}" for p in parti if p["n"] in quali)
 
     # --- il giro
 
@@ -755,9 +933,9 @@ class PreparazioneModifica:
         if nuovi_brani:  # i file aggiunti diventano documenti dello schema (anche per le modifiche dopo)
             lettura = {**lettura, "brani": lettura["brani"] + nuovi_brani}
         sezioni = {s["n"]: s for s in contenuto.get("sezioni") or []}
-        parti = [{"n": s["n"], "titolo": s["titolo"], "testo": schema_ripasso.testo_di([s])[len(s["titolo"]):]}
-                 for s in contenuto.get("sezioni") or []]
-        mod = self._piano(parti, "uno schema di ripasso", immagini=True)
+        parti = [{"n": n, "titolo": s["titolo"], "testo": schema_ripasso.testo_a_righe(s)} for n, s in sezioni.items()]
+        quadro = numero_quadro(contenuto, piano)
+        mod = {**self._piano(parti, "uno schema di ripasso", immagini=True, quadro=quadro), "quadro": quadro}
         da_rifare = sorted(mod["riscrivi"])
         nuove = {}
         for j, n in enumerate(da_rifare):
@@ -766,10 +944,31 @@ class PreparazioneModifica:
             if fatto is None:
                 azione = mod["riscrivi"][n]
                 fatto = self._schema_parte(r, lettura, piano, sezioni[n], contenuto, compito=azione["compito"],
-                                           unite=[sezioni[m] for m in azione["unisci"] if m in sezioni], tolte=mod["togli"])
+                                           titolo=azione.get("titolo"), unite=[sezioni[m] for m in azione["unisci"] if m in sezioni],
+                                           tolte=mod["togli"])
                 self.c.scrivi(f"parti/{n:02d}.json", fatto)
-            self._segna_nota(fatto.get("nota"))
             nuove[n] = fatto
+
+        def correggi(problemi: dict[int, str], giro: int) -> None:
+            for j, (n, compito) in enumerate(problemi.items()):
+                self.avanza("scrittura", j, len(problemi), f"Correggo la parte {n}")
+                fatto = self.c.leggi(f"parti/{n:02d}-{giro}.json")
+                if fatto is None:
+                    azione = mod["riscrivi"][n]
+                    fatto = self._schema_parte(r, lettura, piano, {**nuove[n]["sezione"], "n": n}, contenuto, compito=compito,
+                                               unite=[sezioni[m] for m in azione["unisci"] if m in sezioni], tolte=mod["togli"],
+                                               carte=nuove[n]["carte"], correzione=self._prima_di(mod, parti, n))
+                    self.c.scrivi(f"parti/{n:02d}-{giro}.json", fatto)
+                nuove[n] = fatto
+
+        self._ricontrolla(mod, parti, lambda: {n: {"titolo": x["sezione"]["titolo"], "testo": schema_ripasso.testo_a_righe(x["sezione"])}
+                                               for n, x in nuove.items()}, correggi, "uno schema di ripasso",
+                          titola=lambda n, titolo: nuove[n]["sezione"].update(titolo=titolo))
+        for x in nuove.values():
+            self._segna_nota(x.get("nota"))
+        if any(a["unisci"] for a in mod["riscrivi"].values()):
+            toccate = {*nuove, *mod["togli"]}
+            rimetti_immagini({n: sezioni[n] for n in toccate}, {n: x["sezione"] for n, x in nuove.items()}, mod["riscrivi"])
         aggiunte = self._immagini_nuove(r, sc, lettura, contenuto, mod)
         if not (nuove or mod["togli"] or aggiunte["trovate"]):
             self.c.file("immagini.json").unlink(missing_ok=True)  # Riprova le cerca da capo
@@ -789,6 +988,8 @@ class PreparazioneModifica:
                 if s["n"] not in nuove:
                     continue
                 nuova = nuove[s["n"]]["sezione"]
+                if nuova["titolo"] != s["titolo"]:
+                    s.setdefault("titolo_piano", s["titolo"])  # con questo si ritrova la parte nel piano dello schema
                 s.update(titolo=nuova["titolo"], campi=nuova["campi"], blocchi=nuova["blocchi"])
                 for b in nuova["blocchi"]:
                     for i in b.get("fonti") or []:
@@ -822,7 +1023,7 @@ class PreparazioneModifica:
                          (json.dumps(contenuto, ensure_ascii=False), carte, cambiato_il, r["id"]))
             if mod["togli"]:
                 rinumera_modifiche(conn, "schema", r["id"], mappa, self.id)
-            frasi = [frase_fatti(titoli_prima, mod["togli"], mod["riscrivi"]),
+            frasi = [frase_fatti(titoli_prima, mod["togli"], mod["riscrivi"]), frase_oltre(titoli_prima, mod["oltre"]),
                      cartine.aggiunte([x["soggetto"] for x in aggiunte["trovate"] if x.get("cartina")],
                                       [x["soggetto"] for x in aggiunte["trovate"] if not x.get("cartina")]),
                      *cartine.avvisi(aggiunte["mancate"])]
@@ -935,22 +1136,29 @@ class PreparazioneModifica:
         return sorted(set(toccate))
 
     def _schema_parte(self, r: dict, lettura: dict, piano: dict | None, s: dict, contenuto: dict, compito: str | None = None,
-                      unite: list[dict] | None = None, tolte: list[int] | None = None) -> dict:
-        """Riscrive una parte. `compito`: che cosa cambiare (dal piano); `unite`: le parti da mettere dentro questa."""
+                      unite: list[dict] | None = None, tolte: list[int] | None = None, titolo: str | None = None,
+                      carte: list[dict] | None = None, correzione: str | None = None) -> dict:
+        """Riscrive una parte. `compito`: che cosa cambiare (dal piano); `unite`: le parti da cui prende (quelle in `tolte` ci
+        entrano intere, le altre solo per il pezzo che dice il compito); `titolo`: quello nuovo. Con `correzione` (com'erano
+        prima le parti) `s` è la versione appena riscritta, con le sue `carte`."""
         n = s["n"]
-        unite = unite or []
-        da_unire = "\n\n".join(schema_ripasso.testo_di([u]) for u in unite) or None
+        unite, tolte = unite or [], tolte or []
+
+        def testo_unite(intere: bool) -> str | None:
+            return "\n\n".join(f"{u['titolo']}\n{schema_ripasso.testo_a_righe(u)}" for u in unite if (u["n"] in tolte) is intere) or None
+
+        da_unire, da_prendere = (None, None) if correzione else (testo_unite(True), testo_unite(False))
         fonti_unite = [i for u in unite for b in u.get("blocchi") or [] for i in b.get("fonti") or []]
         forma = contenuto.get("forma") or (piano or {}).get("forma") or "capitoli"
         immagini = [(i, b) for i, b in enumerate(s["blocchi"]) if b.get("tipo") == "immagine"]
         blocchi = [b for b in s["blocchi"] if b.get("tipo") != "immagine"]
-        with db.aperta(self.ctx.settings.db_path) as conn:
-            carte = [{"domanda": c["domanda"], "risposta": c["risposta"]} for c in conn.execute(
-                "SELECT domanda, risposta FROM carte WHERE chiave LIKE ? ORDER BY id", (f"schema:{r['id']}:{n}:%",))]
-        ultima_n = max(x["n"] for x in contenuto["sezioni"])
-        quadro = n == ultima_n and len(blocchi) == 1 and blocchi[0].get("tipo") == "tabella" and not any(
-            x["titolo"] == s["titolo"] for x in (piano or {}).get("sezioni") or [])
-        cosa = f"Modifica · schema · parte {n}"
+        if carte is None:
+            with db.aperta(self.ctx.settings.db_path) as conn:
+                carte = [{"domanda": c["domanda"], "risposta": c["risposta"]} for c in conn.execute(
+                    "SELECT domanda, risposta FROM carte WHERE chiave LIKE ? ORDER BY id", (f"schema:{r['id']}:{n}:%",))]
+        nel_piano = s.get("titolo_piano") or s["titolo"]
+        quadro = n == numero_quadro(contenuto, piano)
+        cosa = f"Modifica · schema · parte {n}" + (" (correzione)" if correzione else "")
         if quadro:
             # Il quadro riassume le parti che restano (quelle tolte da questa modifica non ci vanno più).
             altre = [x for x in contenuto["sezioni"] if x["n"] != n and x["n"] not in (tolte or [])]
@@ -963,7 +1171,8 @@ class PreparazioneModifica:
 
             messaggi = prompt_studio.messaggi_schema_tabella(lettura, testo) + [
                 {"role": "assistant", "content": json.dumps(attuale, ensure_ascii=False)},
-                {"role": "user", "content": prompt_studio.richiesta_modifica(self.richiesta, "il quadro d'insieme", compito=compito)}]
+                {"role": "user", "content": prompt_studio.richiesta_modifica(self.richiesta, "il quadro d'insieme", compito=compito,
+                                                                             correzione=correzione)}]
             dati = {"sezioni": [{"titolo": x["titolo"], "primo": next((y.get("testo") for y in x["blocchi"] if y.get("testo")), "")}
                                 for x in altre]}
             grezzo = self._chiedi("schema_tabella", messaggi, valida, 3000, cosa, dati)
@@ -972,34 +1181,39 @@ class PreparazioneModifica:
             righe = [[schema_ripasso._formula(c) for c in x] for x in riveduto.get("righe") or [] if isinstance(x, list)]
             if not righe:
                 raise ErroreLezione("Il quadro d'insieme nuovo è venuto vuoto: tocca Riprova o scrivi la richiesta in un altro modo.")
-            sezione = {"titolo": schema_ripasso._corto(riveduto.get("titolo")) or s["titolo"], "campi": [],
+            sezione = {"n": n, "titolo": schema_ripasso._corto(riveduto.get("titolo")) or s["titolo"], "campi": [],
                        "blocchi": [{"tipo": "tabella", "fonti": [], "titolo": None,
                                     "intestazione": [schema_ripasso._corto(c, 60) for c in schema_ripasso._lista(riveduto.get("intestazione"))],
                                     "righe": righe}]}
             return {"sezione": sezione, "carte": [], "nota": riveduto.get("nota")}
         sp, k = None, n
         for i, x in enumerate((piano or {}).get("sezioni") or [], start=1):
-            if x["titolo"] == s["titolo"]:
+            if x["titolo"] == nel_piano:
                 sp, k = x, i
                 break
         if sp is None:
             sp = {"titolo": s["titolo"], "concetti": [], "fonti": []}
-        cerca = " ".join([sp["titolo"], *sp.get("concetti", []), *(u["titolo"] for u in unite), compito or self.richiesta])
+        cerca = " ".join([sp["titolo"], *sp.get("concetti", []), *(u["titolo"] for u in unite), compito or self.richiesta])[:6_000]
         # Prima i file aggiunti, poi i documenti delle parti da unire (le loro fonti), poi quelli della parte.
         validi = {b["id"] for b in lettura["brani"]}
-        forzati = list(dict.fromkeys(self._ids_file() + [i for i in fonti_unite if i in validi] + list(sp.get("fonti") or [])))
-        brani = memoria.scegli(self.ctx, cerca, lettura["brani"], CARATTERI_SEZIONE, forzati,
+        citate = [i for b in s["blocchi"] for i in b.get("fonti") or []]
+        forzati = list(dict.fromkeys(self._ids_file() + [i for i in fonti_unite + citate if i in validi] + list(sp.get("fonti") or [])))
+        # Una parte che ne accoglie altre ha bisogno anche dei loro documenti: se no il controllo toglie frasi vere.
+        brani = memoria.scegli(self.ctx, cerca, lettura["brani"], min(36_000, CARATTERI_SEZIONE + 8_000 * len(unite)), forzati,
                                materia_id=r["materia_id"], prima=self.controlla)
-        parole = schema_ripasso.parole_sezione(r["livello"], max(1, len(sp.get("concetti") or [])))
-        if da_unire:  # una parte che ne accoglie altre diventa più lunga
-            parole += len(da_unire.split())
+        # Una parte cresciuta o scritta a mano tiene la sua lunghezza, anche se nel piano non ha (più) i suoi punti.
+        parole = max(schema_ripasso.parole_sezione(r["livello"], max(1, len(sp.get("concetti") or []))),
+                     len(schema_ripasso.testo_a_righe(s).split()))
+        if unite and not correzione:  # una parte che ne accoglie altre diventa più lunga
+            parole += sum(len(schema_ripasso.testo_a_righe(u).split()) for u in unite)
         piano_per_prompt = piano or {"titolo": r["titolo"], "forma": forma, "sezioni": [sp], "concetti": [], "immagini": []}
         attuale = {"campi": s.get("campi") or [], "blocchi": blocchi, "carte": carte}
         messaggi = prompt_studio.messaggi_schema_sezione(lettura, piano_per_prompt, k, sp, brani, parole, forma) + [
             {"role": "assistant", "content": json.dumps(attuale, ensure_ascii=False)},
             {"role": "user", "content": prompt_studio.richiesta_modifica(self.richiesta, "questa parte dello schema",
                                                                          allegati=self._dove_file(brani), compito=compito,
-                                                                         da_unire=da_unire)}]
+                                                                         da_unire=da_unire, da_prendere=da_prendere,
+                                                                         correzione=correzione)}]
         max_token = min(12_000, int(schema_ripasso.token_per(parole) * 1.6))
         dati = {"lettura": lettura, "sezione": sp, "brani": brani, "forma": forma}
         grezzo = self._chiedi("schema_sezione", messaggi, schema_ripasso.valida_sezione, max_token, cosa, dati)
@@ -1011,8 +1225,8 @@ class PreparazioneModifica:
         nuovi = list(norm["blocchi"])
         for posto, foto in immagini:  # le foto restano dov'erano (o in fondo, se la parte è diventata più corta)
             nuovi.insert(min(posto, len(nuovi)), foto)
-        return {"sezione": {"titolo": s["titolo"], "campi": norm["campi"], "blocchi": nuovi}, "carte": norm["carte"],
-                "nota": riveduto.get("nota")}
+        sezione = {"n": n, "titolo": titolo or s["titolo"], "titolo_piano": nel_piano, "campi": norm["campi"], "blocchi": nuovi}
+        return {"sezione": sezione, "carte": norm["carte"], "nota": riveduto.get("nota")}
 
     # --- riassunto
 
@@ -1033,19 +1247,19 @@ class PreparazioneModifica:
             raise ErroreLezione("Le parti scelte non ci sono più: riapri e scegli di nuovo.")
         forma = r["forma"]
         self._allegati([])
-        fatto = self.c.leggi("riassunto.json")
-        if fatto is None:
-            self.avanza("scrittura", 0, 1, "Riscrivo il riassunto")
+        numerate = [{"n": i, **p} for i, p in enumerate(parti, start=1)]
+
+        def scrivi(adesso: list[dict], scelte: list[int], compito: str | None = None, correzione: str | None = None) -> dict:
+            """Riscrive le parti `scelte` (nessuna = tutte) partendo da `adesso`."""
             materia = {"nome": self.riga["materia_nome"], "prof": self.riga["materia_prof"]}
             titolo_schema = schema["titolo"] or schema["argomento"]
             base = prompt_studio.messaggi_riassunto(materia, titolo_schema, testo, forma,
                                                     riassunti.parole_volute(testo, forma), riassunti.sezioni_usate(contenuto_schema))
-            numerate = [{"n": i, **p} for i, p in enumerate(parti, start=1)]
-            attuale = {"titolo": r["titolo"], "parti": numerate}
+            attuale = {"titolo": r["titolo"], "parti": adesso}
             messaggi = base + [{"role": "assistant", "content": json.dumps(attuale, ensure_ascii=False)},
                                {"role": "user", "content": prompt_studio.richiesta_modifica(
                                    self.richiesta, "il riassunto", prompt_studio.risposta_parti_riassunto(scelte),
-                                   allegati=self._testo_file())}]
+                                   allegati=self._testo_file(), compito=compito, correzione=correzione)}]
             ammesse = set(scelte or numeri)
 
             def valida(o: dict) -> list[str]:
@@ -1064,10 +1278,10 @@ class PreparazioneModifica:
                         errori.append(f"la parte {n} è vuota")
                 return errori[:5]
 
-            lunghezza = len(json.dumps([numerate[n - 1] for n in sorted(ammesse)], ensure_ascii=False))
+            lunghezza = len(json.dumps([p for p in adesso if p["n"] in ammesse], ensure_ascii=False))
             max_token = min(14_000, int(lunghezza / misure.CARATTERI_PER_TOKEN * 1.8) + 1500)
-            cosa = "Modifica · riassunto"
-            dati = {"forma": forma, "parti": numerate, "scelte": scelte}
+            cosa = "Modifica · riassunto" + (" (correzione)" if correzione else "")
+            dati = {"forma": forma, "parti": adesso, "scelte": scelte}
             grezzo = self._chiedi("riassunto_modifica", messaggi, valida, max_token, cosa, dati)
             riveduto = self._rivedi(grezzo, self.file, compito="riassunto_modifica", messaggi=messaggi, valida=valida,
                                     max_token=max_token, cosa=cosa, altro=testo, dati=dati)
@@ -1088,10 +1302,34 @@ class PreparazioneModifica:
                     continue
                 if x in ammesse and str(x) not in nuove and x not in togli:
                     togli.append(x)
-            fatto = {"parti": nuove, "togli": togli, "nota": riveduto.get("nota")}
+            return {"parti": nuove, "togli": togli, "nota": riveduto.get("nota")}
+
+        fatto = self.c.leggi("riassunto.json")
+        if fatto is None:
+            self.avanza("scrittura", 0, 1, "Riscrivo il riassunto")
+            fatto = scrivi(numerate, scelte)
             self.c.scrivi("riassunto.json", fatto)
-        self._segna_nota(fatto.get("nota"))
         togli = fatto.get("togli") or []
+        prima = [{"n": p["n"], "titolo": p.get("titolo") or f"Parte {p['n']}", "testo": testo_json({k: v for k, v in p.items() if k != "titolo"})}
+                 for p in numerate]
+        mod = {"riscrivi": {int(n): {"unisci": []} for n in fatto["parti"]}, "togli": togli}
+
+        def leggi() -> dict[int, dict]:
+            return {int(n): {"titolo": p.get("titolo") or f"Parte {n}", "testo": testo_json({k: v for k, v in p.items() if k != "titolo"})}
+                    for n, p in fatto["parti"].items()}
+
+        def correggi(problemi: dict[int, str], giro: int) -> None:
+            corretto = self.c.leggi(f"riassunto-{giro}.json")
+            if corretto is None:
+                self.avanza("scrittura", 0, 1, "Correggo il riassunto")
+                adesso = [{"n": p["n"], **fatto["parti"].get(str(p["n"]), parti[p["n"] - 1])} for p in numerate if p["n"] not in togli]
+                corretto = scrivi(adesso, sorted(problemi), "\n\n".join(f"Parte {n}. {testo}" for n, testo in problemi.items()),
+                                  "\n\n".join(f"Parte {p['n']}, {p['titolo']}\n{p['testo']}" for p in prima))
+                self.c.scrivi(f"riassunto-{giro}.json", corretto)
+            fatto["parti"].update(corretto["parti"])  # una correzione non toglie parti
+
+        self._ricontrolla(mod, prima, leggi, correggi, "un riassunto")
+        self._segna_nota(fatto.get("nota"))
         if not fatto["parti"] and not togli:
             raise ErroreLezione("Il riassunto nuovo è venuto vuoto: tocca Riprova o scrivi la richiesta in un altro modo.")
         if len(togli) >= len(parti):
@@ -1341,27 +1579,49 @@ class PreparazioneModifica:
                             blocco["punti"] = list(dict.fromkeys([*blocco.get("punti", []), *altro.get("punti", [])]))
                             blocco["fonti"] = list(dict.fromkeys([*blocco.get("fonti", []), *altro.get("fonti", [])]))
         prep = _LezioneDaCambiare(self.ctx, r["id"], self)
-        for j, nome in enumerate(nomi):
-            self.avanza("scrittura", j, len(nomi), f"Riscrivo la parte {j + 1} di {len(nomi)}")
-            if self.c.leggi(f"scrittura/{nome}.json") is not None:
-                continue
+
+        def scrivi(nome: str, adesso: dict, compito: str | None, da_unire: str | None = None, correzione: str | None = None) -> dict:
             s = prep._richiesta(nome, lettura, piano_nuovo)
-            compito, da_unire = compiti[nome]
             messaggi = s["messaggi"] + [
-                {"role": "assistant", "content": json.dumps(base[nome], ensure_ascii=False)},
+                {"role": "assistant", "content": json.dumps(adesso, ensure_ascii=False)},
                 {"role": "user", "content": prompt_studio.richiesta_modifica(self.richiesta, "questa parte della lezione",
-                                                                             allegati=self._dove_file(s["brani"]),
-                                                                             compito=compito, da_unire=da_unire)}]
-            cosa = f"Modifica · {s['cosa']}"
+                                                                             allegati=self._dove_file(s["brani"]), compito=compito,
+                                                                             da_unire=da_unire, correzione=correzione)}]
+            cosa = f"Modifica · {s['cosa']}" + (" (correzione)" if correzione else "")
             grezzo = self._chiedi(s["compito"], messaggi, s["struttura"], s["max_token"], cosa, s["dati"], lezione_id=r["id"])
             riveduto = self._rivedi(grezzo, s["brani"], compito=s["compito"], messaggi=messaggi, valida=s["struttura"],
                                     max_token=s["max_token"], cosa=cosa, altro=s["altro"], dati=s["dati"], parlato=True,
                                     lezione_id=r["id"])
             self._segna_nota(riveduto.pop("nota", None))
-            self.c.scrivi(f"scrittura/{nome}.json", riveduto)
+            return riveduto
+
+        nuovi: dict[str, dict] = {}
+        for j, nome in enumerate(nomi):
+            self.avanza("scrittura", j, len(nomi), f"Riscrivo la parte {j + 1} di {len(nomi)}")
+            nuovi[nome] = self.c.leggi(f"scrittura/{nome}.json")
+            if nuovi[nome] is None:
+                nuovi[nome] = scrivi(nome, base[nome], *compiti[nome])
+                self.c.scrivi(f"scrittura/{nome}.json", nuovi[nome])
         if not nomi and not via:
             raise ErroreLezione("Non ho trovato niente da cambiare: scrivi la richiesta in un altro modo.")
-        scritti = {nome: (self.c.leggi(f"scrittura/{nome}.json") if nome in nomi else base[nome]) for nome in nomi_nuovi}
+        # La rilettura va prima della voce: dopo, ogni correzione sarebbe da registrare di nuovo.
+        titolo_di_capitolo = {c["n"]: c["titolo"] for c in capitoli_vecchi}
+        file_di = {n: [rinomina[v] for v in mappa[n] if rinomina.get(v) in nuovi] for n in sorted(mod["riscrivi"]) if n in mappa}
+
+        def correggi(problemi: dict[int, str], giro: int) -> None:
+            da_fare = [(n, nome) for n in problemi for nome in file_di[n]]
+            for j, (n, nome) in enumerate(da_fare):
+                self.avanza("scrittura", j, len(da_fare), f"Correggo la parte {j + 1} di {len(da_fare)}")
+                fatto = self.c.leggi(f"scrittura/{nome}-{giro}.json")
+                if fatto is None:
+                    fatto = scrivi(nome, nuovi[nome], problemi[n], correzione=self._prima_di(mod, parti, n))
+                    self.c.scrivi(f"scrittura/{nome}-{giro}.json", fatto)
+                nuovi[nome] = fatto
+
+        riletti = {**mod, "riscrivi": {n: mod["riscrivi"][n] for n in file_di if file_di[n]}, "togli": tolti}
+        self._ricontrolla(riletti, parti, lambda: {n: {"titolo": titolo_di_capitolo[n], "testo": "\n".join(testo_json(nuovi[x]) for x in file_di[n])}
+                                                   for n in riletti["riscrivi"]}, correggi, "una lezione da ascoltare")
+        scritti = {nome: nuovi.get(nome) or base[nome] for nome in nomi_nuovi}
         capitoli = componi(lettura, piano_nuovo, scritti)
         titoli = {c["n"]: c["titolo"] for c in capitoli_vecchi}
         self._voce_e_montaggio(r, L, capitoli, capitoli_vecchi, tempi, vecchie_domande, scritti,

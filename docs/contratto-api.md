@@ -953,7 +953,7 @@ richiesta breve legge il testo intero di tutte quelle parti insieme alla richies
   contenuto va messo dentro questa (che poi si tolgono);
 - `togli`: la parte sparisce. Il primo e l'ultimo capitolo di una lezione non si tolgono; non si possono togliere tutte
   le parti (allora la modifica va in errore con una frase chiara).
-Con `parti` indicate si toccano solo quelle. Chi riscrive una parte riceve il suo compito, la richiesta intera solo come
+Con `parti` indicate si toccano solo quelle (eccezione dal server 1.8.0: 28.8). Chi riscrive una parte riceve il suo compito, la richiesta intera solo come
 sfondo e, se c'è da unire, il testo delle parti tolte (con le loro fonti). Dopo una parte tolta le parti si rinumerano da
 1 senza buchi: anche `cambiate` e `parti` delle modifiche di prima seguono i numeri nuovi, e così le schede del Ripasso
 lampo dello schema. La `nota` comincia con quello che Lectio ha fatto davvero ("Ho tolto la parte «…» e ho messo il suo
@@ -1041,6 +1041,20 @@ entrato e che cosa manca ("Ho aggiunto 2 cartine: Lega lombarda e Regno di Sicil
 Se la richiesta era solo di immagini e non se ne trova nessuna, la modifica va in `errore` e lo schema resta com'era (Riprova le
 cerca da capo). Con sole immagini `schema_cambiato` dei riassunti e delle mappe non cambia. I numeri delle immagini non si
 riusano: la versione di prima continua a trovare le sue. Togliere una foto si fa con `DELETE …/immagini/{n}`.
+
+### 28.8 La modifica fa quello che è stato chiesto (server 1.8.0, richiesta di Andrea del 16/12)
+Il caso: "metti tutto nel capitolo 11 in ordine cronologico", parti scelte 10 e 11, ma lo stesso argomento stava anche nella 15 e
+nella 16: la modifica non le toccava e non lo diceva, e l'ordine era giusto solo a metà. Adesso:
+- il piano legge il testo intero di tutte le parti (fino a 120.000 caratteri), segna dove sta l'argomento, che cosa vuole lo
+  studente e da 1 a 8 frasi che alla fine devono essere vere; può dare un titolo nuovo a una parte;
+- con `parti` indicate si tocca anche una parte non scelta, ma solo se il suo contenuto va dentro una di quelle scelte. Allora
+  `cambiate` la comprende (se resta) e la `nota` lo dice: "Per fare tutto ho toccato anche «…», che non avevi scelto.";
+- il quadro d'insieme di uno schema non è un doppione: non ci si prende niente e non si sfoltisce;
+- dopo la riscrittura e prima della voce una rilettura confronta la versione di prima con quella nuova (richiesta fatta per
+  intero, ordine degli anni, fatti persi o cambiati, doppioni, titoli rimasti vecchi). Le parti con un problema si correggono, al
+  massimo 2 volte (`frase` "Rileggo la modifica" e "Correggo la parte 11", `fase` `controllo` e `scrittura`); quello che resta va
+  nella `nota`: "Da ricontrollare in «…»: …". Vale per schemi, riassunti e lezioni;
+- le immagini seguono il testo: una cartina passa nella parte che adesso parla di quella cosa.
 
 ## 29. Mappe (v1.8, richiesta di Andrea del 17/11)
 

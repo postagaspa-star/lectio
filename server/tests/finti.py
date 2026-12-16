@@ -182,6 +182,8 @@ class ServerFinto:
         self.richieste_cartine: list[str] = []  # i messaggi sulle cartine arrivati al modello
         self.wiki: list[dict] = []  # i parametri delle richieste a Wikipedia e Commons
         self.wiki_guasti: list = []  # un codice HTTP oppure "occupato" (errore con il codice 200), uno per richiesta
+        self.riletture: list[str] = []  # le richieste della rilettura finale di una modifica (1.8.0)
+        self.esiti_rilettura: list[dict] = []  # le risposte della rilettura, in ordine (finite = nessun problema)
         self.piano_modifica: dict | None = None  # la risposta del piano della modifica (None = riscrivi la parte 1)
         self.chiarimento = None
         self.simulata = None
@@ -310,6 +312,9 @@ class ServerFinto:
                 return self._risposta_chat(json.dumps(self.piano_modifica), dati)
             return self._risposta_chat(json.dumps({"parti": [{"n": 1, "azione": "riscrivi", "compito": "Aggiungi le date qui",
                                                               "unisci": []}], "nota": None}), dati)
+        if "Rileggi una modifica appena fatta" in primo:  # la rilettura: va tutto bene, se il test non dice altro
+            self.riletture.append(primo)
+            return self._risposta_chat(json.dumps(self.esiti_rilettura.pop(0) if self.esiti_rilettura else {"problemi": []}), dati)
         if "Lo studente vuole cambiare" in ultimo or "Lo studente ha chiesto una modifica" in ultimo:
             self.richieste_modifica.append(ultimo)
         if "Qui sotto ci sono delle frasi numerate" in primo:
@@ -515,5 +520,9 @@ class ServerFinto:
         if ("Lo studente vuole cambiare" in ultimo and "Riscrivi tenendo conto" in ultimo) or (
                 "Lo studente ha chiesto una modifica" in ultimo and "Riscrivi facendo il compito" in ultimo):
             _segna_modifica(oggetto, "prova vera")
+            if "ognuna con il suo numero" in ultimo and oggetto.get("parti"):  # il riassunto: solo le parti chieste, numerate
+                chieste = re.search(r"Cambia solo le parti ([\d, ]+)\.", ultimo)
+                numeri = [int(x) for x in chieste.group(1).split(",")] if chieste else range(1, len(oggetto["parti"]) + 1)
+                oggetto = {"parti": [{**oggetto["parti"][(n - 1) % len(oggetto["parti"])], "n": n} for n in numeri], "togli": [], "nota": None}
         return self._risposta_chat(json.dumps(oggetto, ensure_ascii=False), dati)
 

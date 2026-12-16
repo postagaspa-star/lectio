@@ -143,7 +143,8 @@ def _blocco(b: dict, s: dict, colore, foto: Path) -> list:
     tipo = b.get("tipo")
     uscita: list = []
     if b.get("titolo") and tipo != "immagine":
-        uscita.append(Paragraph(_testo(b["titolo"]), s["titoletto"]))
+        # Un titoletto non resta da solo in fondo alla pagina (1.8.0).
+        uscita += [CondPageBreak(24 * mm), Paragraph(_testo(b["titolo"]), s["titoletto"])]
     if tipo == "paragrafo":
         uscita.append(Paragraph(_testo(b.get("testo")), s["base"]))
     elif tipo == "punti":

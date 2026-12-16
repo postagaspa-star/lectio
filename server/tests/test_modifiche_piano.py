@@ -29,15 +29,19 @@ def test_pulisci_piano_tiene_solo_quello_che_si_puo_fare():
                    {"n": 11, "azione": "togli"}, {"n": 11, "azione": "riscrivi"}, {"n": 1, "azione": "togli"},
                    {"n": 99, "azione": "togli"}, "rotto", {"n": "x"}], "nota": "Non posso aggiungere parti nuove."}
     p = modifiche.pulisci_piano(o, list(range(1, 13)), [], fisse=(1,))
-    assert p["riscrivi"] == {"5": {"compito": "Metti qui Morgan", "unisci": [11]}}
+    assert p["riscrivi"] == {"5": {"compito": "Metti qui Morgan", "titolo": None, "unisci": [11]}}
     assert p["togli"] == [11]
     assert p["note"] == ["La parte 1 non si può togliere: l'ho lasciata.", "Non posso aggiungere parti nuove."]
-    # Con le parti indicate dallo studente si toccano solo quelle (e si unisce solo da quelle).
+    assert p["oltre"] == []
+    # Con le parti indicate dallo studente si toccano quelle, più quelle da cui una di loro deve prendere (1.8.0).
     p = modifiche.pulisci_piano(o, list(range(1, 13)), [5], fisse=())
-    assert p["riscrivi"] == {"5": {"compito": "Metti qui Morgan", "unisci": []}} and p["togli"] == []
+    assert p["riscrivi"]["5"]["unisci"] == [11] and p["togli"] == [11] and p["oltre"] == [11]
+    p = modifiche.pulisci_piano(o, list(range(1, 13)), [5], quadro=11)  # dal quadro d'insieme non si prende niente
+    assert p["riscrivi"]["5"]["unisci"] == [] and p["togli"] == [] and p["oltre"] == []
     # Una parte non può essere tolta e riscritta insieme: vince la prima azione.
     p = modifiche.pulisci_piano({"parti": [{"n": 2, "azione": "riscrivi"}, {"n": 2, "azione": "togli"}], "nota": "null"}, [1, 2], [])
-    assert p == {"riscrivi": {"2": {"compito": None, "unisci": []}}, "togli": [], "note": []}
+    assert p == {"riscrivi": {"2": {"compito": None, "titolo": None, "unisci": []}}, "togli": [], "note": [], "vuole": None,
+                 "controlli": [], "oltre": []}
     with pytest.raises(ErroreLezione):
         modifiche.pulisci_piano({"parti": [{"n": 1, "azione": "togli"}, {"n": 2, "azione": "togli"}]}, [1, 2], [])
 

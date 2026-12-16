@@ -429,18 +429,26 @@ def cerca_tutte(ctx, chiedi, voci: list[dict], escluse: set[str], fatto, avanza)
 
 # --------------------------------------------------------------------------- dove va e che cosa si dice
 
-def posto(blocchi: list[dict], nome: str) -> int:
-    """Dopo il primo blocco che parla di questa cosa; se nessuno la nomina, dopo il primo."""
+def citata(blocchi: list[dict], nome: str) -> int | None:
+    """Il primo blocco di testo che parla di questa cosa (None = nessuno)."""
     cercate = _parole(nome)
     if cercate:
         for i, b in enumerate(blocchi):
             testo = " ".join([str(b.get(k) or "") for k in ("titolo", "termine", "testo")] + [str(v) for v in b.get("voci") or []])
             if b.get("tipo") != "immagine" and cercate <= _parole(testo):
-                i += 1
-                while i < len(blocchi) and blocchi[i].get("tipo") == "immagine":
-                    i += 1
                 return i
-    return min(1, len(blocchi))
+    return None
+
+
+def posto(blocchi: list[dict], nome: str) -> int:
+    """Dopo il primo blocco che parla di questa cosa; se nessuno la nomina, dopo il primo."""
+    i = citata(blocchi, nome)
+    if i is None:
+        return min(1, len(blocchi))
+    i += 1
+    while i < len(blocchi) and blocchi[i].get("tipo") == "immagine":
+        i += 1
+    return i
 
 
 def elenco(nomi: list[str]) -> str:

@@ -479,6 +479,23 @@ def testo_di(sezioni: list[dict]) -> str:
     return "\n".join(parti)
 
 
+def testo_a_righe(s: dict) -> str:
+    """Una parte come la legge una persona, blocco per blocco (per il piano e il controllo delle modifiche, 1.8.0)."""
+    righe = [f"{c.get('nome')}: {c.get('valore')}" for c in s.get("campi") or []]
+    for b in s.get("blocchi") or []:
+        tipo, titolo = b.get("tipo"), b.get("titolo") or b.get("termine")
+        testa = f"[{titolo}] " if titolo else ""
+        if tipo == "immagine":
+            continue
+        if b.get("voci"):
+            righe += [testa.strip()] * bool(titolo) + [f"- {v}" for v in b["voci"]]
+        elif b.get("righe"):
+            righe += [testa.strip()] * bool(titolo) + [" | ".join(r) for r in b["righe"]]
+        elif b.get("testo"):
+            righe.append(f"{testa}{'Dal prof: ' if tipo == 'prof' else ''}{b['testo']}")
+    return "\n".join(righe)
+
+
 class PreparazioneSchema:
     def __init__(self, ctx, schema_id: int):
         self.ctx = ctx
