@@ -421,7 +421,8 @@ lo schema parla.
 Quali metti:
 - gli stati, i regni, gli imperi e le leghe che nello schema contano: governano un territorio, e lo schema spiega come \
 nasce, si allarga, si divide o si scontra con gli altri;
-- le guerre, le crociate e le conquiste spiegate nello schema, con i territori coinvolti. Una battaglia da sola no: \
+- tutte le guerre, le crociate e le conquiste che lo schema racconta (chi, dove, come finisce), anche in una parte che parla \
+soprattutto d'altro: la cartina fa vedere i territori e il percorso. Una battaglia da sola no: \
 metti la guerra o l'alleanza che la combatte, si capisce di più.
 Quali NON metti:
 - una città o un comune da soli, e tutto quello che è solo nominato: il posto di un fatto, un nome in un elenco, la terra \
@@ -430,7 +431,9 @@ lombarda, non Crema, Lodi e Tortona;
 - persone, idee, movimenti religiosi o culturali, istituzioni: non hanno un territorio;
 - la stessa cosa due volte, anche se torna in un'altra parte o cambia nome (la prima e la seconda Lega lombarda sono una \
 cartina sola).
-Una lista più corta del massimo va bene; se lo studente chiede delle cartine precise, metti solo quelle. Lista vuota solo se nello schema non ci sono territori né guerre.
+Passa le parti una per una prima di rispondere: la lista è più corta del massimo solo se i territori e le guerre che contano \
+sono di meno. Se lo studente chiede delle cartine precise, metti solo quelle. Lista vuota solo se nello schema non ci sono \
+territori né guerre.
 
 Campi:
 - "sezione": il numero della parte dove va, quella che ne parla di più;

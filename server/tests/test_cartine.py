@@ -74,7 +74,7 @@ def test_mai_una_citta_sola_ne_cose_non_nominate_ne_doppioni():
 def test_le_istruzioni_dicono_che_cosa_conta():
     testo = prompt_studio.messaggi_scegli_cartine("Storia", "I Comuni", [{"n": 1, "titolo": "I Comuni", "testo": "Asti, Pisa"}], 6,
                                                   ["Regno di Sicilia"], "la Lega lombarda")[1]["content"]
-    assert "una città o un comune da soli" in testo and "non Crema, Lodi e Tortona" in testo and "solo nominato" in testo
+    assert "tutte le guerre, le crociate e le conquiste" in testo and "una città o un comune da soli" in testo and "non Crema, Lodi e Tortona" in testo and "solo nominato" in testo
     assert "ci sono già, non ripeterle: Regno di Sicilia" in testo and "la Lega lombarda" in testo
     # Chi scrive il testo non descrive cartine che non ci sono (modifica 12 del 16/12).
     assert "Mai una didascalia, mai la descrizione di una cartina" in prompt_studio.REGOLE_SCHEMA
