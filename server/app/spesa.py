@@ -52,6 +52,7 @@ TOKEN_SCHEDA_ENTRATA = 20_000
 TOKEN_SCHEDA_USCITA = 8_000
 TOKEN_MODULO_ENTRATA = 15_000  # la chiamata del modulo delle verifiche (5.1): stessi documenti, risposta più corta
 TOKEN_MODULO_USCITA = 4_000
+TOKEN_TIPI_USCITA = 1_200  # le voci senza un tipo riguardate da sole (1.7.2): poche righe
 
 # Schemi e verifiche simulate (contratto 18 e 21).
 CARATTERI_MAPPA_SCHEMA = 40_000  # il modello piccolo legge il materiale a gruppi di questa misura e segna i punti

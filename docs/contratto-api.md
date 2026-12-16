@@ -83,6 +83,10 @@ montata `/apk`).
 ```
 `stato`: `vuota` (nessuna verifica ancora) | `in_aggiornamento` | `pronta` | `errore` (+`errore`).
 `tipi_domanda.tipo` tra `aperta definizione date esercizio vero_falso scelta_multipla collegamento traduzione altro`.
+Dal server 1.7.2 (richiesta di Andrea del 16/12/2026) il tipo di una domanda raccontata senza dirlo lo capisce l'AI dal
+racconto, da come quel prof chiede cose simili e dalla materia; le voci rimaste in `altro` tornano all'AI da sole, in una
+chiamata piccola, e `altro` resta solo per un compito che non è di nessun tipo. I pezzi dello stesso esercizio (frasi da
+completare, parole chieste insieme) si contano una volta sola.
 - `PUT /api/materie/{id}/scheda` (tutto tranne i campi calcolati): le modifiche di Andrea si tengono; un
   aggiornamento AI successivo riceve la scheda attuale e la migliora senza cancellare ciò che lui ha scritto o
   corretto; `note_mie` non entra mai nell'output dell'AI (si rimette uguale).

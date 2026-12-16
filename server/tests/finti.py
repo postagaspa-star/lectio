@@ -155,6 +155,7 @@ class ServerFinto:
         self.chat_forzata = None  # un testo fisso per la prossima chat
         self.scheda_forzata = None
         self.modulo_forzato = None
+        self.tipi_forzati = None  # la risposta sulle voci rimaste in «altro» (1.7.2)
         self.proposte = None
         self.correttore = {"esito": "parziale", "punteggio": 0.5,
                            "commento": "Giusto il senato. Manca chi governava al posto suo.",
@@ -497,6 +498,8 @@ class ServerFinto:
                 "cosa_premia": [{"frase": "I collegamenti", "prova": "Buoni i collegamenti tra i fatti."}],
                 "lunghezza_risposte": None, "consigli": [{"frase": "Parti dalla definizione", "prova": "Manca la definizione di princeps"}],
             }
+        elif "Per ognuna di' che tipo di domanda era" in primo:
+            oggetto = self.tipi_forzati or {"tipi": []}
         elif "Descrivi come fa le verifiche e le interrogazioni" in primo:
             # Il modulo delle verifiche (5.1) ha la sua chiamata: le prove prendono le parti del modulo anche dalla
             # scheda forzata, come le scrivevano fino al 24/11.

@@ -13,7 +13,7 @@ import sqlite3
 
 from . import ai, clock, db, prompt, regole, stile
 from .rete import ErroreFornitore
-from .spesa import TOKEN_MODULO_USCITA, TOKEN_SCHEDA_USCITA, TettoRaggiunto
+from .spesa import TOKEN_MODULO_USCITA, TOKEN_SCHEDA_USCITA, TOKEN_TIPI_USCITA, TettoRaggiunto
 
 log = logging.getLogger("uvicorn.error")
 
@@ -393,6 +393,24 @@ def valida_modulo(o: dict) -> list[str]:
             if o.get(parte) is not None and not isinstance(o[parte], dict)]
 
 
+A_VOCI = ("esercizio", "traduzione", "vero_falso", "scelta_multipla")  # tipi fatti spesso di tante voci sotto una consegna
+
+
+def _un_esercizio_una_volta(domande: list[dict]) -> list[dict]:
+    """I pezzi dello stesso esercizio (`es`) si contano una volta (1.7.2): quattro frasi da completare sono un esercizio,
+    cinque parole chieste insieme una domanda. Se no le percentuali cambiano a seconda di come l'AI le ha elencate.
+    Le domande aperte sotto lo stesso numero restano separate: sono domande diverse."""
+    uscita, viste = [], set()
+    for d in domande:
+        chiave = (d["doc"], d["es"], d["tipo"])
+        if d["es"] and (d["tipo"] in A_VOCI or len(d["testo"].split()) <= 4):
+            if chiave in viste:
+                continue
+            viste.add(chiave)
+        uscita.append(d)
+    return uscita
+
+
 def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None = None) -> dict:
     """La scheda dalle domande vere: il modello le elenca, i numeri li fa il codice. Il modulo viene dalla sua
     chiamata (`modulo`); senza, da `o` (le schede scritte prima, le prove)."""
@@ -409,14 +427,14 @@ def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None
         if doc not in testi or not testo or chiave in viste or not _trovata(testo, testi[doc], parole_doc[doc]):
             continue
         viste.add(chiave)
-        domande.append({"doc": doc, "testo": testo, "tipo": tipo_vero(d.get("tipo"), testo),
+        domande.append({"doc": doc, "es": _testo(d.get("es"), 10), "testo": testo, "tipo": tipo_vero(d.get("tipo"), testo),
                         "argomento": _testo(d.get("argomento"), 80)})
     # 1.6.6: se del racconto c'è anche il file della verifica, e dal file escono le domande, quelle del racconto sono
     # le stesse: si contano una volta sola.
     dal_file = {d["doc"] for d in domande if d["doc"].startswith("V")}
     doppi = {f"E{i}" for i, e in enumerate(esiti, start=1)
              if {x["id"] for x in documenti if x.get("materiale_id") in (e.get("materiali") or [])} & dal_file}
-    domande = [d for d in domande if d["doc"] not in doppi]
+    domande = _un_esercizio_una_volta([d for d in domande if d["doc"] not in doppi])
     quanti: dict[str, int] = {}
     for d in domande:
         quanti[d["tipo"]] = quanti.get(d["tipo"], 0) + 1
@@ -769,6 +787,7 @@ def aggiorna(ctx, materia_id: int) -> None:
         log.exception("scheda %s: errore inatteso", materia_id)
         chiudi("errore", errore="Lectio ha avuto un problema aggiornando la scheda. Riprova con Aggiorna.")
         return
+    _capisci_i_tipi(ctx, materia_id, nome_materia, oggetto, esiti)
     modulo = _modulo_ai(ctx, materia_id, nome_materia, documenti, esiti, argomenti_di(oggetto))
     dati = conta(oggetto, documenti, esiti, modulo=modulo or {})
     if modulo is None:  # la chiamata del modulo non è riuscita: resta quello di prima
@@ -777,6 +796,43 @@ def aggiorna(ctx, materia_id: int) -> None:
     prof = (materia["prof"] or "").strip()
     chiudi("pronta", dati=dati,
            novita=f"Ho aggiornato la scheda del prof {prof}" if prof else f"Ho aggiornato la scheda di {materia['nome']}")
+
+
+def valida_tipi(o: dict) -> list[str]:
+    voci = o.get("tipi")
+    if not isinstance(voci, list) or any(not isinstance(v, dict) or v.get("tipo") not in prompt.TIPI_DOMANDA for v in voci):
+        return ['serve "tipi", una lista con "n" e un "tipo" tra quelli ammessi per ogni voce']
+    return []
+
+
+def _capisci_i_tipi(ctx, materia_id: int, materia: dict, oggetto: dict, esiti: list[dict]) -> None:
+    """Le voci rimaste in «altro» tornano all'AI da sole, perché le legga e capisca dove vanno. Cambia il tipo dentro
+    `oggetto`; se la chiamata non riesce restano com'erano."""
+    noti, dubbie = {}, []
+    for d in oggetto.get("domande") or []:
+        testo = _testo(d.get("testo"), 400)
+        if not testo:
+            continue
+        tipo = tipo_vero(d.get("tipo"), testo)
+        if tipo == "altro":
+            dubbie.append(d)
+        else:
+            noti[tipo] = noti.get(tipo, 0) + 1
+    if not dubbie:
+        return
+    voci = [{"testo": _testo(d.get("testo"), 400), "argomento": _testo(d.get("argomento"), 80), "da": _testo(d.get("doc"), 10)} for d in dubbie]
+    try:
+        risposta = ai.chiedi_json(
+            cassa=ctx.cassa, fornitore=ctx.testo, compito="tipi", messaggi=prompt.messaggi_tipi(materia, voci, noti, esiti),
+            modello=ctx.settings.modello_piano, valida=valida_tipi, max_token=TOKEN_TIPI_USCITA,
+            cosa=f"Tipi di domanda di {materia['nome']}", dati={"voci": voci}, materia_id=materia_id)
+    except (TettoRaggiunto, ErroreFornitore, ai.RispostaNonUsabile) as e:
+        log.warning("scheda %s: tipi di domanda non capiti (%s)", materia_id, getattr(e, "frase", e))
+        return
+    for v in risposta["tipi"]:
+        n = v.get("n")
+        if isinstance(n, int) and 1 <= n <= len(dubbie):
+            dubbie[n - 1]["tipo"] = v["tipo"]
 
 
 def _modulo_ai(ctx, materia_id: int, materia: dict, documenti: list[dict], esiti: list[dict], argomenti: list[str]) -> dict | None:
