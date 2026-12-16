@@ -485,8 +485,8 @@ def test_riassunto_tagliato_si_richiede_con_piu_spazio(client, auth, servizi, se
 def test_riassunto_che_salta_sezioni_si_fa_completare(client, auth, servizi, server):
     """1.3.5: Small 4 saltava 5 sezioni su 18. Il prompt dice quante sono; se ne mancano si chiede una volta."""
     _, d = schema_pronto(client, auth, servizi)
-    sezioni = riassunti.sezioni_usate(d["contenuto"])
-    assert sezioni >= 3
+    sezioni = riassunti.sezioni_usate(riassunti.da_raccontare(d["contenuto"], "misto"))  # senza il quadro finale (1.9.0)
+    assert sezioni >= 2
     n = server.conta("/v1/chat/completions")
     r = client.post(f"/api/schemi/{d['id']}/riassunti", json={"forma": "misto"}, headers=auth).json()
     server.riassunti_corti = 1

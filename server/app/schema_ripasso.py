@@ -480,7 +480,9 @@ def testo_di(sezioni: list[dict]) -> str:
 
 
 def testo_a_righe(s: dict) -> str:
-    """Una parte come la legge una persona, blocco per blocco (per il piano e il controllo delle modifiche, 1.8.0)."""
+    """Una parte come la legge una persona, blocco per blocco (per il piano e il controllo delle modifiche, 1.8.0). Nelle
+    tabelle ogni casella porta il nome della sua colonna: senza, «Bianchi | Neri» spariva e il riassunto di Storia dava ai
+    ghibellini quello che lo schema diceva dei guelfi neri (16/12/2026)."""
     righe = [f"{c.get('nome')}: {c.get('valore')}" for c in s.get("campi") or []]
     for b in s.get("blocchi") or []:
         tipo, titolo = b.get("tipo"), b.get("titolo") or b.get("termine")
@@ -490,10 +492,18 @@ def testo_a_righe(s: dict) -> str:
         if b.get("voci"):
             righe += [testa.strip()] * bool(titolo) + [f"- {v}" for v in b["voci"]]
         elif b.get("righe"):
-            righe += [testa.strip()] * bool(titolo) + [" | ".join(r) for r in b["righe"]]
+            colonne = [str(x).replace("**", "").strip() for x in b.get("intestazione") or []]
+            righe += [testa.strip()] * bool(titolo) + [
+                " | ".join(f"{colonne[i]}: {c}" if i < len(colonne) and colonne[i] else str(c) for i, c in enumerate(r) if str(c).strip())
+                for r in b["righe"]]
         elif b.get("testo"):
             righe.append(f"{testa}{'Dal prof: ' if tipo == 'prof' else ''}{b['testo']}")
     return "\n".join(righe)
+
+
+def testo_leggibile(sezioni: list[dict]) -> str:
+    """Le parti intere da dare al modello, con i titoli dei blocchi e delle colonne (`testo_di` ha solo le parole)."""
+    return "\n\n".join(f"{s['titolo']}\n{testo_a_righe(s)}".strip() for s in sezioni)
 
 
 class PreparazioneSchema:
@@ -739,7 +749,7 @@ class PreparazioneSchema:
         return uscita
 
     def _tabella(self, lettura: dict, sezioni: list[dict]) -> dict | None:
-        testo = testo_di(sezioni)[:40_000]
+        testo = testo_leggibile(sezioni)[:40_000]
         modello = self.ctx.settings.modello_parti
         def valida(o: dict) -> list[str]:
             return [] if isinstance(o.get("righe"), list) and o["righe"] else ['servono le "righe"']

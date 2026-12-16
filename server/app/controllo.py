@@ -153,8 +153,8 @@ def rifinisci(oggetto, parlato: bool = True):
 
 def rivedi(ctx, oggetto: dict, brani: list[dict], *, compito: str, messaggi: list[dict], modello: str, valida,
            max_token: int, cosa: str, altro: str = "", materia_id=None, lezione_id=None, prima=None, dati=None,
-           parlato: bool = True, riferimento=None, costi=None) -> dict:
-    """Il pezzo controllato: fatti solo dai documenti, lingua normale.
+           parlato: bool = True, riferimento=None, costi=None, ricorda: str = "") -> dict:
+    """Il pezzo controllato: fatti solo dai documenti, lingua normale. `ricorda`: una regola da tenere nella riscrittura.
     In modalità prova non c'è un modello che possa controllare: restano le regole fisse."""
     oggetto = json.loads(json.dumps(oggetto))
     if not ctx.testo.a_pagamento:
@@ -169,7 +169,7 @@ def rivedi(ctx, oggetto: dict, brani: list[dict], *, compito: str, messaggi: lis
                 cassa=ctx.cassa, fornitore=ctx.testo, compito=compito,
                 messaggi=messaggi + [
                     {"role": "assistant", "content": json.dumps(oggetto, ensure_ascii=False)},
-                    {"role": "user", "content": prompt_studio.richiesta_riscrittura([e[3] for e in fuori], da_sistemare)},
+                    {"role": "user", "content": prompt_studio.richiesta_riscrittura([e[3] for e in fuori], da_sistemare, ricorda)},
                 ],
                 modello=modello, valida=valida, max_token=max_token, cosa=f"{cosa} (riscrittura)", dati=dati or {},
                 materia_id=materia_id, lezione_id=lezione_id, prima_di_ogni_chiamata=prima, riferimento=riferimento, costi=costi,

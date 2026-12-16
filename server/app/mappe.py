@@ -49,7 +49,7 @@ def testo_numerato(contenuto: dict) -> str:
     """Le sezioni dello schema con il loro numero ("[Sezione 3] Titolo…"): la mappa dice da dove viene ogni pezzo."""
     parti, totale = [], 0
     for s in contenuto.get("sezioni") or []:
-        testo = schema_ripasso.testo_di([s])
+        testo = schema_ripasso.testo_leggibile([s])
         if not testo.strip():
             continue
         pezzo = f"[Sezione {s['n']}] {testo}"

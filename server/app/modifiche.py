@@ -1162,7 +1162,7 @@ class PreparazioneModifica:
         if quadro:
             # Il quadro riassume le parti che restano (quelle tolte da questa modifica non ci vanno più).
             altre = [x for x in contenuto["sezioni"] if x["n"] != n and x["n"] not in (tolte or [])]
-            testo = schema_ripasso.testo_di(altre)[:40_000]
+            testo = schema_ripasso.testo_leggibile(altre)[:40_000]
             b = blocchi[0]
             attuale = {"titolo": s["titolo"], "intestazione": b.get("intestazione") or [], "righe": b.get("righe") or []}
 
@@ -1237,6 +1237,7 @@ class PreparazioneModifica:
         if schema is None or not schema["contenuto"]:
             raise ErroreLezione("Lo schema di questo riassunto non c'è più: non posso modificarlo.")
         contenuto_schema = json.loads(schema["contenuto"])
+        contenuto_schema = riassunti.da_raccontare(contenuto_schema, r["forma"])
         testo = riassunti.testo_schema(contenuto_schema)
         parti = (json.loads(r["contenuto"] or "{}") or {}).get("parti") or []
         if not parti:

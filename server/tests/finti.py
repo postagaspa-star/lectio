@@ -188,6 +188,9 @@ class ServerFinto:
         self.chiarimento = None
         self.simulata = None
         self.correzione = None  # la risposta del modello che corregge la verifica di prova (None = metà dei punti)
+        self.staccate_coda: list[list[str]] = []  # le frasi che la rilettura del racconto dice staccate, una lista per chiamata (1.9.0)
+        self.ricuciture: list[dict] = []  # le parti ricucite (finite = un paragrafo solito)
+        self.riletture_racconto: list[str] = []
         self.riassunti_corti = 0  # quanti riassunti dare con una parte sola, anche se lo schema ha più sezioni
         self.mappa = None  # la risposta del modello per le mappe (None = quella solita)
         self.vettori_rotti = False
@@ -315,6 +318,16 @@ class ServerFinto:
         if "Rileggi una modifica appena fatta" in primo:  # la rilettura: va tutto bene, se il test non dice altro
             self.riletture.append(primo)
             return self._risposta_chat(json.dumps(self.esiti_rilettura.pop(0) if self.esiti_rilettura else {"problemi": []}), dati)
+        if "Leggi ogni frase insieme a quella subito prima" in primo:  # la rilettura del racconto
+            self.riletture_racconto.append(primo)
+            staccate = self.staccate_coda.pop(0) if self.staccate_coda else []
+            return self._risposta_chat(json.dumps({"frasi": [{"n": n, "riprende": "non si capisce", "tiene": n not in staccate}
+                                                             for n in re.findall(r"^(\d+\.\d+) ", primo, re.MULTILINE)]}), dati)
+        if "in queste parti il racconto si rompe" in ultimo:
+            numeri = [int(n) for n in re.findall(r"^Parte (\d+):$", ultimo, re.MULTILINE)]
+            return self._risposta_chat(json.dumps(self.ricuciture.pop(0) if self.ricuciture else {"parti": [
+                {"n": n, "titolo": "Ricucita", "filo": ["uno"], "paragrafi": ["Augusto tenne il potere vero, perciò il senato restò di facciata."],
+                 "punti": []} for n in numeri]}, ensure_ascii=False), dati)
         if "Lo studente vuole cambiare" in ultimo or "Lo studente ha chiesto una modifica" in ultimo:
             self.richieste_modifica.append(ultimo)
         if "Qui sotto ci sono delle frasi numerate" in primo:

@@ -851,6 +851,26 @@ Un riassunto si fa a partire da uno schema `pronto`, in una di tre forme: `punti
 `stato`: `in_coda` | `in_preparazione` | `pronto` | `errore`. Si chiede ogni 3 s finché è in lavorazione. Una novità `riassunto_pronto` o `riassunto_errore` avvisa quando finisce.
 In `punti` i `paragrafi` sono vuoti; in `discorsivo` i `punti` sono vuoti; in `misto` vengono prima i paragrafi e sotto i punti. `titolo` di una parte può essere `null`. `**grassetto**` come negli schemi.
 
+### 26.1 I paragrafi sono un racconto (server 1.9.0, richiesta di Andrea del 16/12)
+
+Andrea: «devono essere dei racconti, ed ogni frase deve essere collegata con un filo logico alla precedente». Vale per
+`misto` e `discorsivo`; `punti` resta com'era. Campi e indirizzi non cambiano.
+
+- **Le regole** (`prompt_studio.RACCONTO`): ogni frase parte da quella prima; il legame sta nel senso, non in un «inoltre»;
+  una causa si scrive solo se lo schema la dice, altrimenti si lega con il tempo, con chi agisce o con il contrasto; i dati
+  che non mandano avanti la storia vanno nei `punti` (in `discorsivo` restano fuori).
+- **Poche parti per volta:** al massimo 4 sezioni o 12.000 caratteri per richiesta, con i titoli di tutte le parti e l'ultima
+  parte scritta, per ripartire da lì. Prima dei paragrafi il modello scrive `filo`, i passi della storia: serve a lui e non si
+  salva. Una parte per ogni sezione; se ne manca una si richiede una volta.
+- **La rilettura:** dopo il controllo dei fatti (17.1) il modello dice, frase per frase, che cosa riprende di quella prima. Le
+  parti con frasi staccate si fanno ricucire, al massimo due volte; una parte ricucita con un fatto che nello schema non c'è
+  non si usa. Se la rilettura non riesce, il riassunto resta quello già controllato.
+- **Il quadro d'insieme** in fondo allo schema (solo una tabella) non si racconta: resta nello schema e nel riassunto per punti.
+- **Lo schema dato al modello** ha i titoli dei blocchi e, in ogni casella, il nome della colonna
+  (`schema_ripasso.testo_leggibile`). Prima si perdevano: «Bianchi | Neri» arrivava senza nomi e il riassunto dava ai ghibellini
+  quello che lo schema diceva dei guelfi neri. Vale anche per le mappe e per il quadro d'insieme.
+- **Costo:** 2,4 centesimi veri per uno schema di 16 parti (prima 1), circa 4 minuti.
+
 ## 27. Cartelle (v1.6, richiesta di Andrea del 10/11)
 
 Un livello solo: materia → cartelle → materiale. Nelle cartelle va solo il materiale (lezioni, schemi e verifiche

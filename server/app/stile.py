@@ -85,6 +85,7 @@ _STRUTTURE = [
 ]
 # "Non solo X." senza il "ma anche": succede quando il modello toglie mezza formula per ubbidire alla riscrittura.
 _NON_SOLO_A_META = re.compile(r"^non solo\s+", re.I)
+_DOCUMENTI = re.compile(r"(?:i|nei) documenti$", re.I)
 _AGGETTIVI = re.compile(
     r"\b(?:affascinant[ei]|straordinari[oaie]|incredibil[ei]|sorprendent[ei]|rivoluzionari[oaie]|iconic[oaih]e?"
     r"|magistral[ei]|sapientemente|fondamental[ei]|essenzial[ei]|significativ[oaie]|emblematic[oaih]e?)\b", re.I)
@@ -111,20 +112,22 @@ def problemi(testo: str, fonti: str = "") -> list[str]:
     """Cosa suona finto in questo testo. Un aggettivo usato anche nei documenti va bene."""
     testo = testo or ""
     trovati: list[str] = []
+    fonti_minuscole = (fonti or "").lower()
     for regola, nome in _STRUTTURE:
-        if regola.search(testo):
+        # "I Comuni conservarono i propri documenti": se la parola è nelle fonti parla della materia, non di noi (16/12/2026).
+        if any(not (_DOCUMENTI.match(m.group(0)) and "documenti" in fonti_minuscole) for m in regola.finditer(testo)):
             trovati.append(nome)
     if any(r.search(f) for f in dividi_frasi(testo) for r in _FRASI_DA_TOGLIERE):
         trovati.append("aperture a effetto o frasi finali di incoraggiamento")
     if _ATTACCHI.search(testo):
         trovati.append('attacchi inutili come "è importante notare" o "in sintesi"')
-    fonti_minuscole = (fonti or "").lower()
     usati = sorted({m.group(0).lower() for m in _AGGETTIVI.finditer(testo) if m.group(0).lower() not in fonti_minuscole})
     if usati:
         trovati.append("aggettivi gonfiati: " + ", ".join(usati[:6]))
     if len(_TRIADE.findall(testo)) >= 3:
         trovati.append("troppi gruppi di tre parole")
-    if len(_INIZI_IN_SERIE.findall(testo)) >= 3:
+    # In proporzione: in un testo lungo tre "Infatti" sono normali, e farli togliere stacca le frasi (16/12/2026).
+    if len(_INIZI_IN_SERIE.findall(testo)) >= max(3, len(dividi_frasi(testo)) // 8):
         trovati.append('troppe frasi che iniziano con "Inoltre", "Tuttavia", "Infatti"')
     return trovati
 
