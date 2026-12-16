@@ -1,0 +1,238 @@
+/*
+ * Lectio per il telefono: il lettore e lo studio (schemi, riassunti, mappe, Non ho capito, Ripasso lampo, verifiche
+ * simulate, Modifica e Correggi a mano). Colori, forme e caratteri sono quelli di pc/ui/stile.css: qui si cambiano solo
+ * disposizione, misure per le dita e quello che sul computer compare al passaggio del mouse.
+ * Fogli, finestre, barra in basso e margini della pagina stanno in telefono.css.
+ */
+
+/* ------------------------------------------------------------------ Mini-lettore */
+
+.telefono .barra-lettore { gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+.telefono .barra-lettore .apri { flex: 1 1 0; min-width: 0; max-width: none; min-height: 48px; gap: 10px; }
+.telefono .barra-lettore .comandi { gap: 6px; flex-shrink: 0; }
+.telefono .barra-lettore .tondo { width: 44px; height: 44px; }
+.telefono .barra-lettore .tondo.play { width: 50px; height: 50px; }
+.telefono .barra-lettore .pillola-velocita { display: none; }
+/* Il tempo resta nella pagina del lettore: qui solo la riga che avanza. */
+.telefono .barra-lettore .tempi { flex: 1 1 100%; order: 3; gap: 0; font-size: 0; }
+.telefono .barra-lettore .tempi .barra { height: 4px; }
+@media (max-width: 379.98px) { .telefono .barra-lettore .apri .piastrella { display: none; } }
+
+/* ------------------------------------------------------------------ Lettore */
+
+.telefono .lettore { gap: 20px; }
+.telefono .lettore .sinistra { position: static; gap: 16px; }
+.telefono .lettore .alto .tondo { width: 48px; height: 48px; }
+.telefono .lettore .alto .pillola-materia { position: relative; min-width: 0; }
+.telefono .lettore .alto .pillola-materia::after { content: ''; position: absolute; inset: -8px 0; }
+.telefono .piastrella-grande .titolo { overflow-wrap: anywhere; }
+/* La riga da trascinare: più alta per il dito, senza spostare il resto. */
+.telefono .traccia { height: 44px; margin: -10px 0 -12px; }
+.telefono .traccia .pomello { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+.telefono .comandi-grandi { gap: 24px; }
+.telefono .comandi-piccoli button { height: 44px; }
+.telefono .comandi-piccoli button.capito { height: 48px; }
+.telefono .capitolo { min-height: 54px; padding: 6px 0; }
+.telefono .capitolo .titolo { min-width: 0; overflow-wrap: anywhere; }
+.telefono .testo-lezione { padding: 18px 16px; }
+.telefono .testo-lezione p { font-size: 17px; line-height: 1.55; }
+.telefono .pillola.mod-ricarica { height: 44px; }
+
+/* La scheda della domanda: sopra tutto, mai più alta dello schermo che resta con la tastiera aperta. */
+.telefono .domanda-velo { padding-top: calc(var(--sopra, 0px) + 12px); }
+.telefono .scheda-domanda { width: 100%; max-height: 100%; padding: 10px 20px calc(20px + var(--sotto, 0px)); gap: 14px; }
+.telefono .scheda-domanda .testa-sezione .pulsante { height: 44px !important; margin-right: -10px; }
+.telefono .scheda-domanda .testo-domanda { overflow-wrap: anywhere; }
+.telefono.tastiera .scheda-domanda { padding-bottom: 12px; gap: 10px; }
+.telefono.tastiera .scheda-domanda .testo-domanda { font-size: 19px; }
+.telefono.tastiera .scheda-domanda textarea.campo { min-height: 96px; }
+
+/* ------------------------------------------------------------------ Testata di schemi, riassunti, mappe e verifiche */
+
+/* Prima riga: indietro, materia, poi Modifica, Scarica PDF e i puntini come tondi. Riassunto e Mappa su una riga loro. */
+.telefono .sch-testa { gap: 8px; }
+.telefono .sch-testa .pillola-materia { display: block; flex: 0 1 auto; min-width: 0; max-width: calc(100% - 212px); overflow: hidden; text-overflow: ellipsis; min-height: 32px; }
+.telefono .sch-testa .pillola-materia .pallino { display: inline-block; vertical-align: 1px; margin-right: 8px; }
+.telefono .sch-testa:not(:has(.spazio)) .pillola-materia { max-width: calc(100% - 56px); }
+.telefono .sch-testa .spazio { flex: 1 1 0; }
+.telefono .sch-testa .mod-pillola, .telefono .sch-testa [data-azione="scarica-pdf"] { width: 44px; padding: 0; gap: 0; justify-content: center; font-size: 0; flex-shrink: 0; }
+.telefono .sch-testa .mod-pillola svg.icona, .telefono .sch-testa [data-azione="scarica-pdf"] svg.icona { width: 20px; height: 20px; }
+.telefono .sch-testa [data-azione="scarica-pdf"]:disabled { animation: pulsaPiano 1.4s ease-in-out infinite; }
+.telefono .sch-testa > [data-azione="riassunto"], .telefono .sch-testa > [data-azione="mappa"] { order: 2; flex: 1 1 40%; justify-content: center; }
+
+.telefono .sch-titoli h1, .telefono .sch-colonna .titolo-grande, .telefono .sim-risultati .titolo-grande, .telefono .sim-centro .titolo-grande { font-size: 26px; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ Schema */
+
+/* Un "container" fa da riferimento ai menu a tutto schermo (position: fixed) nelle WebView meno recenti: sul telefono la
+   larghezza è quella dello schermo, quindi bastano le stesse regole strette scritte con @media. */
+.telefono .schema-contenitore { container: none; }
+@media (max-width: 479.98px) {
+  .telefono .sch-opera, .telefono .mod-tabella { grid-template-columns: minmax(0, 1fr) !important; }
+  .telefono .sch-tabella.quattro thead { display: none; }
+  .telefono .sch-tabella.quattro, .telefono .sch-tabella.quattro tbody, .telefono .sch-tabella.quattro tr { display: block; }
+  .telefono .sch-tabella.quattro tr { background: var(--fondo-blocco); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .telefono .sch-tabella.quattro td { display: block; border: none; padding: 2px 0; }
+  .telefono .sch-tabella.quattro td:first-child { font-size: 16px; }
+  .telefono .sch-tabella.quattro td:not(:first-child)::before { content: attr(data-etichetta); display: inline-block; margin-right: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--tenue); }
+}
+.telefono .sch-pillola-indice, .telefono .sim-barra-stretta, .telefono .mod-barra-correggi { top: 8px; }
+.telefono .sch-parte { border-radius: 20px; padding: 18px 16px; gap: 16px; scroll-margin-top: 68px; }
+.telefono .sch-testa-parte { margin-right: 0; align-items: flex-start; gap: 10px; }
+.telefono .sch-titolo-parte { font-size: 22px; flex: 1 1 calc(100% - 40px); }
+.telefono .sch-azioni-parte { flex: 1 1 100%; }
+.telefono .sch-testo, .telefono .sch-punti li, .telefono .rs-testo, .telefono .capito-risposta { font-size: 17px; line-height: 1.55; }
+.telefono .sch-blocchi { gap: 18px; }
+
+/* "Non ho capito": sul computer compare al passaggio del mouse; qui un tocco sul pezzo apre la sua riga. */
+.telefono .sch-blocco.chiaribile::after { display: none; }
+.telefono .sch-blocco.chiaribile { transition: none; }
+.telefono .sch-blocco.chiaribile:focus-within:not(.tocco) { background: none; box-shadow: none; }
+.telefono .sch-blocco.chiaribile:focus-within:not(.tocco) .sch-passo { background: var(--fondo-blocco); }
+.telefono .sch-blocco.tocco { background: var(--fondo-blocco); box-shadow: 0 0 0 8px var(--fondo-blocco); }
+.telefono .sch-blocco.tocco .sch-passo { background: var(--sup); }
+.telefono .sch-mano { display: none; }
+.telefono .sch-blocco.tocco .sch-mano, .telefono .sch-mano.visibile {
+  display: inline-flex; position: static; align-self: flex-start; width: auto; height: 48px; padding: 0 16px 0 14px; margin-top: 6px; gap: 8px; opacity: 1;
+  font-size: 14px; font-weight: 700; animation: entraGiu .2s cubic-bezier(.2, .8, .2, 1);
+}
+.telefono .sch-mano svg.icona { width: 18px; height: 18px; }
+.telefono .sch-mano .sopra { position: static; padding: 0; background: none; color: inherit; font-size: 14px; opacity: 1; }
+
+.telefono .segno-fonte { position: relative; padding: 4px 0; }
+.telefono .segno-fonte::after { content: ''; position: absolute; inset: -10px -8px; }
+.telefono .mod-file-chip { height: auto; min-height: 44px; padding: 6px 14px; white-space: normal; flex-shrink: 1; text-align: left; }
+.telefono .sch-tabella:not(.quattro) th { padding: 8px 6px; letter-spacing: .02em; }
+.telefono .sch-tabella:not(.quattro) td { padding: 10px 6px; }
+.telefono .sch-tabella:not(.quattro) :is(th, td):first-child { padding-left: 0; }
+.telefono .sch-foto img { max-height: 300px; }
+.telefono .sch-foto .sopra-foto { opacity: 1; }
+.telefono .puntini-foto { width: 44px; height: 44px; }
+.telefono .sch-fine { padding: 16px; }
+.telefono .sch-fine .pulsante { flex-shrink: 0; }
+
+/* La foto a tutto schermo: un dito la sposta, due la ingrandiscono. */
+.telefono .finestra.finestra-foto { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; background: transparent; animation: appare .2s ease-out; }
+.telefono .finestra-foto .zona { touch-action: none; }
+.telefono .finestra-foto img { transition: none; will-change: transform; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+.telefono .finestra-foto img.torna { transition: transform .18s ease-out; }
+.telefono .finestra-foto .tondo { top: calc(var(--sopra, 0px) + 12px); right: 12px; width: 48px; height: 48px; }
+
+/* "Non ho capito": i comandi fermi in fondo al foglio, sopra la tastiera. */
+.telefono .capito-comandi, .telefono .capito-piede {
+  bottom: calc(-22px - var(--sotto, 0px)); margin-bottom: calc(-22px - var(--sotto, 0px)); padding: 10px 0 calc(22px + var(--sotto, 0px));
+}
+.telefono.tastiera .capito-comandi { padding-bottom: 12px; }
+
+/* ------------------------------------------------------------------ Riassunto */
+
+.telefono .rs-scheda { border-radius: 20px; padding: 20px 16px; gap: 24px; }
+.telefono .rs-manca { padding: 18px 16px; }
+.telefono .rs-parte.mod-cambiata, .telefono .testo-lezione section.mod-cambiata { margin-left: -12px; padding-left: 9px; }
+
+/* ------------------------------------------------------------------ Mappe */
+
+.telefono .mp-pagina { gap: 12px; }
+.telefono .mp-strumenti { gap: 8px; }
+.telefono .mp-strumenti .spazio { display: none; }
+.telefono .mp-tipi { width: 100%; }
+.telefono .segmenti.binario.mp-tipi button, .telefono .mp-forma button { height: 44px; }
+.telefono .mp-forma { flex: 1 1 190px; width: auto; }
+.telefono .mp-forma button { padding: 0 4px; white-space: nowrap; }
+.telefono .mp-strumenti .mp-prova { flex: 0 0 auto; height: 52px; padding: 0 14px; }
+.telefono .mp-prova-barra { flex: 1 1 100%; height: 52px; padding: 0 4px 0 14px; justify-content: space-between; }
+.telefono .mp-prova-barra .mp-conta { margin-right: auto; }
+.telefono .mp-prova-barra .pulsante.testo { height: 44px; }
+.telefono .mp-scheda { height: calc(100vh - 360px); min-height: 400px; }
+.telefono .mp-zoom { left: 10px; bottom: 10px; gap: 4px; padding: 4px; }
+.telefono .mp-zoom .tondo, .telefono .mp-zoom .pillola-azione { height: 44px; }
+.telefono .mp-zoom .tondo { width: 44px; }
+
+/* La spiegazione sale dal basso, sopra tutto il resto. */
+.telefono .mp-pannello {
+  position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 48%; z-index: 45;
+  padding: 20px 18px calc(20px + var(--sotto-schermo, 0px)); border-radius: 26px 26px 0 0; transform: translateY(calc(100% + 24px));
+}
+.telefono .mp-pannello.aperto { transform: none; }
+.telefono .mp-p-chiudi { width: 44px; height: 44px; }
+.telefono .mp-p-vicino { min-height: 48px; }
+
+/* Correggi a mano */
+.telefono .mod-barra-correggi { flex-wrap: nowrap; padding: 6px 6px 6px 14px; }
+.telefono .mod-barra-correggi .spazio { flex: 1 1 0; }
+.telefono .mod-correggi-t { flex: 0 1 auto; line-height: 1.25; }
+.telefono .mod-barra-correggi .pulsante { height: 44px; flex-shrink: 0; }
+.telefono .mod-correggi-parte { padding: 18px 16px; }
+.telefono .mp-c-riga:has(.mp-c-data) { flex-direction: column; align-items: stretch; gap: 8px; }
+.telefono .mod-correggi-campo.mp-c-data { flex: none; }
+.telefono .mp-c-riga.piccola { padding-left: 0; flex-direction: column; align-items: stretch; gap: 4px; }
+.telefono .mp-c-da { max-width: 100%; }
+.telefono .mod-correggi-campo.mp-c-verbo, .telefono .mod-correggi-campo.mp-c-frase { font-size: 16px; }
+
+/* ------------------------------------------------------------------ Modifica */
+
+.telefono .mod-spunto { height: 44px; }
+.telefono .mod-file-tipo { gap: 8px; }
+.telefono .mod-file-tipo .nl-pillola { height: 44px; font-size: 14px; }
+.telefono .mod-file-riga .tondo, .telefono .tondo.mod-nota-chiudi { width: 44px; height: 44px; }
+.telefono .tondo.mod-nota-chiudi { margin: -12px -12px -12px 0; }
+.telefono .mod-riga .pulsante.testo, .telefono .mod-vecchio .pulsante.testo { height: 44px; }
+.telefono .mod-riga:has(.mod-conferma) { flex-wrap: wrap; }
+.telefono .mod-scheda.errore .pulsante.bianco { height: 44px; }
+.telefono .mod-parti { max-height: none; }
+.telefono .mod-parte .t { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; padding: 6px 0; }
+
+/* ------------------------------------------------------------------ Ripasso lampo: tutto lo schermo */
+
+.telefono .finestra.finestra-lampo { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; box-shadow: none; padding-top: var(--sopra, 0px); }
+.telefono .velo.centro:has(.finestra-lampo) { padding: 0; }
+.telefono .lampo-alto { padding: 10px 12px 8px; }
+.telefono .lampo-alto .tondo { width: 48px; height: 48px; }
+.telefono .lampo-fondo { padding: 0 16px calc(16px + var(--sotto, 0px)); }
+.telefono .lampo-esito .tasto-angolo { display: none; }
+@media (max-width: 389.98px) { .telefono .lampo-esito { font-size: 14px; } }
+
+/* ------------------------------------------------------------------ Verifica simulata */
+
+.telefono .sim-barra-stretta { gap: 8px; padding: 6px; }
+.telefono .sim-domanda { border-radius: 20px; padding: 18px 16px; scroll-margin-top: 76px; }
+.telefono .sim-brano { padding: 16px; }
+.telefono .sim-griglia-numeri { grid-template-columns: repeat(6, minmax(0, 48px)); }
+.telefono .sim-numero { width: 100%; }
+.telefono .sim-stato .pulsante.testo { height: 44px; margin: -10px 0; }
+.telefono .sim-allega, .telefono .sim-scatta { height: 44px; }
+.telefono .sim-scatta svg.icona { width: 18px; height: 18px; }
+.telefono .sim-allega:disabled + .sim-scatta { opacity: .55; pointer-events: none; }
+.telefono .sim-allegati-pillole { flex: 1 1 100%; }
+.telefono .sim-allegati-pillole:empty { display: none; }
+.telefono .sim-allegato { min-height: 48px; padding: 2px 2px 2px 12px; }
+.telefono .sim-esito .sim-allegato, .telefono .sim-allegato.in-carica { padding-right: 12px; }
+.telefono .sim-allegato .togli { width: 44px; height: 44px; }
+.telefono .sim-allegato .nome { max-width: 220px; }
+.telefono .sim-fondo { padding: 16px; }
+
+/* Le tabelle scorrono dentro il loro riquadro, fino al bordo della scheda. */
+.telefono .sim-figura { max-width: 100%; }
+.telefono .sim-tabella-scorre { margin: 0 -16px; padding: 0 16px; overscroll-behavior-x: contain; }
+.telefono .sim-tabella th, .telefono .sim-tabella td { padding: 8px 12px; }
+
+/* La barra della matematica: una riga che scorre; mentre si scrive sta attaccata sopra la tastiera. */
+.telefono .barra-formule {
+  flex-wrap: nowrap; gap: 14px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--sup);
+}
+.telefono .barra-formule::-webkit-scrollbar { display: none; }
+.telefono .barra-formule .gruppo { flex-wrap: nowrap; flex-shrink: 0; }
+.telefono .tasto-f { flex-shrink: 0; }
+.telefono.tastiera .sim-domanda:focus-within .barra-formule { order: 9; position: sticky; bottom: 0; z-index: 4; padding: 8px 16px; border-top: 1px solid var(--riga); }
+
+/* ------------------------------------------------------------------ Schermi stretti (360) */
+
+@media (max-width: 389.98px) {
+  .telefono .sim-barra-stretta { gap: 6px; }
+  .telefono .sim-barra-stretta .spazio { flex: 1 1 0; margin: 0 -3px; }
+  .telefono .sim-barra-stretta .sim-tempo:not(.nascosto-t), .telefono .sim-barra-stretta .pillola-azione, .telefono .sim-barra-stretta .pulsante { padding: 0 10px; }
+  .telefono .sim-barra-stretta .sim-tempo:not(.nascosto-t) svg.icona { display: none; }
+  .telefono .mp-forma { flex-basis: 150px; }
+  .telefono .mp-strumenti .mp-prova { padding: 0 12px; }
+  .telefono .mp-strumenti .mp-prova svg.icona { display: none; }
+}

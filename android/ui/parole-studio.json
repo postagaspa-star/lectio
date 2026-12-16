@@ -1,0 +1,35 @@
+{
+  "lettore.js": [
+    ["Il file della lezione non si apre. Toglila dal computer e riprova.", "Il file della lezione non si apre. Toglila dal telefono e riprova."],
+    ["Scaricata sul computer", "Scaricata sul telefono"],
+    ["Scarica sul computer", "Scarica sul telefono"],
+    ["Tolta dal computer.", "Tolta dal telefono."],
+    ["'Togli dal computer'", "'Togli dal telefono'"],
+    ["'Invia risposta', h('span', { class: 'tasto-ctrl', 'aria-hidden': 'true' }, 'Ctrl+Invio'));", "'Invia risposta');"]
+  ],
+  "studio.js": [
+    ["A.avviso('PDF salvato', {", "A.avviso('PDF nei Download', {"]
+  ],
+  "mappe.js": [
+    ["Concetto nascosto: fai clic per scoprirlo", "Concetto nascosto: tocca per scoprirlo"],
+    [". Rotella per lo zoom, trascina per spostarti.", ". Due dita per lo zoom, un dito per spostarti."],
+    ["return { adatta, iniziale, zoom, centra, trascinato: () => trascinato, stato: st };", "return (svg.lectioVista = { adatta, iniziale, zoom, centra, sposta, trascinato: () => trascinato, stato: st });"],
+    ["p.setAttribute('aria-hidden', corpo ? 'false' : 'true');", "p.setAttribute('aria-hidden', corpo ? 'false' : 'true');\n        if (corpo) A.mappaSopraPannello(p);"],
+    ["st.k = LEGGIBILE;", "st.k = f.alto || f.sinistra ? 1 : LEGGIBILE;"],
+    ["else vista.iniziale();", "else { vista.iniziale(); A.mappaAllInizio(svg); }"]
+  ],
+  "modifiche.js": [
+    ["Non riesco ad aprire questi file dal computer.", "Non riesco ad aprire questi file."],
+    ["Non riesco a leggerlo dal computer.", "Non riesco a leggerlo dal telefono."]
+  ],
+  "simulate.js": [
+    ["Salvata sul computer", "Salvata sul telefono"],
+    ["'data-allegati': n }, pulsante, scelta, pillole);", "'data-allegati': n }, pulsante, A.fotoPerRisposta((f) => allega(n, f)), scelta, pillole);"],
+    ["c.getBoundingClientRect().top - 16;", "c.getBoundingClientRect().top - 76;"]
+  ],
+  "schemi.js": [
+    ["icona('lezioni'), 'Ascolta questa parte')", "icona('lezioni'), 'Ascolta')"],
+    ["icona('matita'), 'Modifica questa parte')", "icona('matita'), 'Modifica')"],
+    ["contenitore.getBoundingClientRect().top - 16;", "contenitore.getBoundingClientRect().top - 68;"]
+  ]
+}

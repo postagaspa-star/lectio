@@ -1,10 +1,11 @@
+import org.gradle.process.ExecOperations
 import java.io.FileInputStream
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -34,8 +35,8 @@ android {
         targetSdk = 35
         // Nuova versione = nuovo versionCode, altrimenti l'aggiornamento
         // automatico (GET /api/versione) non la propone.
-        versionCode = 8
-        versionName = "1.3.3"
+        versionCode = 9
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -69,7 +70,6 @@ android {
         jvmTarget = "11"
     }
     buildFeatures {
-        compose = true
         buildConfig = true
     }
     packaging {
@@ -77,60 +77,48 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
-        // Il fotografo (Robolectric) ha bisogno delle risorse vere per disegnare.
-        unitTests.isIncludeAndroidResources = true
     }
 }
 
-// Il "fotografo": test che disegnano le schermate in PNG sul PC (Robolectric +
-// Roborazzi, niente telefono). Lenti, quindi fuori dalla suite normale: partono
-// SOLO con -Pfotografo, e allora girano solo loro.
-//   gradlew :app:testDebugUnitTest -Pfotografo [-Pfotografo.cartella=C:/percorso]
-// Senza cartella: "fotografo" accanto alla cartella di build dell'app.
-val fotografo = providers.gradleProperty("fotografo").isPresent
-val cartellaFoto = providers.gradleProperty("fotografo.cartella")
-tasks.withType<Test>().configureEach {
-    if (fotografo) {
-        filter { includeTestsMatching("eu.stgm.lectio.fotografo.*") }
-        systemProperty("roborazzi.test.record", "true")
-        systemProperty(
-            "fotografo.cartella",
-            cartellaFoto.orElse(layout.buildDirectory.map { File(it.asFile.parentFile, "fotografo").path }).get(),
-        )
-        maxHeapSize = "3g"
-        outputs.upToDateWhen { false }
-    } else {
-        exclude("eu/stgm/lectio/fotografo/**")
-        maxHeapSize = "2g"
+// L'interfaccia è quella del computer (pc/ui) più i pezzi del telefono (android/ui): la compone prepara.mjs dentro gli
+// asset. Serve Node, come per le prove dell'interfaccia.
+abstract class PreparaInterfaccia @Inject constructor(private val esegui: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sorgenti: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val script: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val dove: DirectoryProperty
+
+    @TaskAction
+    fun prepara() {
+        esegui.exec { commandLine("node", script.get().asFile.path, dove.get().dir("ui").asFile.path) }
     }
+}
+
+val preparaInterfaccia = tasks.register<PreparaInterfaccia>("preparaInterfaccia") {
+    sorgenti.from(rootProject.file("../pc/ui"), rootProject.file("ui"))
+    script.set(rootProject.file("ui/prepara.mjs"))
+}
+
+androidComponents {
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(preparaInterfaccia, PreparaInterfaccia::dove) }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
-    implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.kotlinx.coroutines.guava)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    // Solo debug: l'attività vuota su cui il fotografo disegna le schermate.
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.roborazzi)
-    testImplementation(platform(libs.androidx.compose.bom))
-    testImplementation(libs.androidx.compose.ui.test.junit4)
 }

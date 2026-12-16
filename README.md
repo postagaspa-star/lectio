@@ -57,8 +57,11 @@ estimated by the model.
   that reads Italian on the CPU with no internet and no cost: Kyutai Pocket TTS (Italian model, normal and
   24-layer) and Supertonic 3 (male voice M1). It is slower than the paid voice, so the apps say how long a
   lesson will take to prepare with each voice.
-- **Android app** (`android/`): Kotlin and Jetpack Compose with a Media3 player that pauses at each question,
-  works from the lock screen and headphones, and plays downloaded lessons offline.
+- **Android app** (`android/`): the same interface as the Windows app (`pc/ui`) in a WebView, adapted to the phone by
+  a thin layer of CSS and JavaScript (`android/ui`), on top of a Kotlin core that holds the token, talks to the
+  server and keeps the latest data for when there is no network. A Media3 player pauses at each question, works from
+  the lock screen and headphones, and plays downloaded lessons offline. It also takes photos of pages, receives
+  files shared from other apps and updates itself.
 - **Windows app** (`pc/`): .NET 8 WinForms hosting a WebView2 interface, with drag and drop for files,
   folders and zip archives, and signed self-updates.
 - **Docs** (`docs/`): the API contract shared by the three parts, the design guide and the clickable

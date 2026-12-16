@@ -26,7 +26,7 @@
 
     <!-- usesCleartextTraffic: durante l'installazione il server si raggiunge anche
          in rete di casa (http://192.168.x.x). L'app parla in chiaro SOLO con
-         192.168.x.x, 10.x.x.x e 172.16-31.x.x (IndirizzoServer e LectioClient lo
+         192.168.x.x, 10.x.x.x e 172.16-31.x.x (IndirizzoServer e Cliente lo
          controllano a ogni richiesta); per tutto il resto vuole https.
          Backup e trasferimento esclusi del tutto (regole_backup.xml). -->
     <application
@@ -45,6 +45,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -93,7 +94,7 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
-        <!-- Le foto scattate da "Aggiungi → Foto". -->
+        <!-- Le foto scattate da "Scatta una foto". -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.file"

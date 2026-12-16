@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema piattaforma senza AppCompat: la UI vera è tutta Compose.
+    <!-- Tema piattaforma senza AppCompat: le schermate sono nella pagina (pc/ui).
          Serve solo a non avere un lampo di colore sbagliato all'avvio. -->
     <style name="Theme.Lectio" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/fondo_avvio</item>

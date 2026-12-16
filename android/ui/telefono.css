@@ -1,0 +1,237 @@
+/*
+ * Lectio per il telefono: struttura, fogli e pagine (docs/aspetto.md §2-§12).
+ * Viene dopo stile.css (l'aspetto del computer): qui si adattano solo misure e posizioni, i colori restano quelli.
+ * Lettore, schemi, mappe, ripasso e simulate stanno in telefono-studio.css.
+ *
+ * --sopra / --sotto / --sinistra / --destra: i margini dello schermo, li dà il programma (ponte.js).
+ * html[data-vista]: la pagina aperta. html.tastiera: la tastiera è aperta.
+ */
+
+:root { --barra-schede: 64px; }
+/* Dentro le pagine --sotto vale zero (vedi .scorre): chi copre tutto lo schermo usa questo. */
+html.telefono { --sotto-schermo: var(--sotto, 0px); --sopra-schermo: var(--sopra, 0px); }
+
+/* ------------------------------------------------------------------ Dita, non mouse */
+
+html.telefono { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html.telefono body { overscroll-behavior: none; }
+.telefono button, .telefono .pillola, .telefono .interruttore, .telefono .etichetta, .telefono .menu { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.telefono button { touch-action: manipulation; }
+.telefono .riga:active:not(:disabled), .telefono .riga-foglio:active, .telefono .scheda-materia:active, .telefono .prof-apri:active, .telefono .tondo:active:not(:disabled),
+.telefono .nuovo-riga:active:not(:disabled), .telefono .nl-mat:active:not(:disabled), .telefono .nl-scheda:active:not(:disabled), .telefono .tendina button:active { opacity: .7; }
+.telefono .campo, .telefono .nl-area, .telefono .nl-cerca, .telefono .mat-titolo, .telefono .nl-campo { font-size: 16px; }
+
+/* ------------------------------------------------------------------ Struttura: contenuto, mini-lettore, barra in basso */
+
+.telefono .app { height: 100%; flex-direction: column; padding: 0 var(--destra, 0px) 0 var(--sinistra, 0px); }
+.telefono .principale { flex: 1 1 auto; min-height: 0; }
+/* La striscia dietro la barra di stato: ha il colore della testata, se la pagina ne ha una (telefono.js). */
+.striscia { flex: 0 0 auto; height: var(--sopra, 0px); background: var(--m-tenue, var(--fondo)); }
+/* Dentro le pagine i margini dello schermo sono già contati. */
+.telefono .scorre { --sopra: 0px; --sotto: 0px; overscroll-behavior: contain; }
+
+.telefono .menu {
+  order: 2; flex: 0 0 auto; width: 100%; height: calc(var(--barra-schede) + var(--sotto, 0px)); padding: 0 4px var(--sotto, 0px); flex-direction: row; gap: 0; overflow: hidden;
+  border-right: none; border-top: 1px solid var(--riga);
+}
+.telefono .menu .marchio, .telefono .menu .sotto-menu, .telefono .menu .spazio, .telefono .menu .spesa-menu, .telefono .menu .voce-menu.basso { display: none; }
+.telefono .menu .voce-menu {
+  flex: 1 1 0; min-width: 0; height: var(--barra-schede); padding: 0; border-radius: 0; flex-direction: column; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600;
+  color: var(--tenue); text-align: center; white-space: nowrap; background: none;
+}
+.telefono .menu .voce-menu svg.icona { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 18px; border-radius: 999px; transition: background-color .2s; }
+.telefono .menu .voce-menu.attiva { color: var(--acc-tenue-testo); font-weight: 800; }
+.telefono .menu .voce-menu.attiva svg.icona { background: var(--acc-tenue); }
+/* Con la tastiera aperta e nelle pagine a tutto schermo la barra non c'è: il margine sotto lo tiene il contenuto. */
+.telefono.tastiera .menu, .telefono[data-vista="lettore"] .menu, .telefono[data-vista="simulata"] .menu { display: none; }
+.telefono[data-vista="lettore"] .app, .telefono[data-vista="simulata"] .app { padding-bottom: var(--sotto, 0px); }
+
+.telefono .contenitore-barra { padding: 0 12px; }
+.telefono .barra-lettore { margin: 0 auto 10px; }
+.telefono.tastiera .contenitore-barra { display: none; }
+
+.telefono .pagina { padding: 16px 16px 28px; gap: 20px; }
+.telefono .fascia-stato { padding: 8px 16px 0; flex-wrap: wrap; }
+.telefono .pillola.stato { white-space: normal; text-align: left; }
+.telefono .titolo-pagina { font-size: 28px; }
+.telefono .testa-pagina { align-items: center; gap: 12px; }
+.telefono .pulsante.testo { min-height: 44px; }
+.telefono .pulsante.piccolo, .telefono .pulsante.bianco { height: 44px; }
+.telefono .testa-sezione { min-height: 44px; }
+/* La freccia in cima alle pagine che sul computer si lasciano dal menu. */
+.testa-telefono { padding: 12px 16px 0; display: flex; align-items: center; }
+.testa-telefono + .pagina { padding-top: 12px; }
+.telefono .tondo.grande { width: 44px; height: 44px; }
+.telefono [data-azione="indietro"].tondo { background: var(--sup2); }
+.telefono .testata-materia [data-azione="indietro"].tondo { background: rgba(255, 255, 255, .7); }
+.telefono[data-tema="scuro"] .testata-materia [data-azione="indietro"].tondo { background: rgba(255, 255, 255, .08); }
+@media (prefers-color-scheme: dark) { .telefono:not([data-tema="chiaro"]) .testata-materia [data-azione="indietro"].tondo { background: rgba(255, 255, 255, .08); } }
+
+/* ------------------------------------------------------------------ Avvisi brevi */
+
+.telefono .avvisi { left: 12px; right: 12px; bottom: calc(var(--barra-schede) + var(--sotto, 0px) + 12px); transform: none; align-items: center; }
+.telefono.tastiera .avvisi, .telefono[data-vista="lettore"] .avvisi, .telefono[data-vista="simulata"] .avvisi { bottom: calc(var(--sotto, 0px) + 16px); }
+body:has(.velo) .avvisi { bottom: calc(var(--sotto, 0px) + 16px) !important; }
+.telefono .avviso-breve { max-width: 100%; }
+.telefono .azione-avviso { height: 44px; }
+.telefono .azione-avviso.chiudi { width: 44px; }
+
+/* ------------------------------------------------------------------ Fogli e finestre: salgono tutti dal basso */
+
+.telefono .velo.centro { padding: 0; justify-content: flex-end; }
+.telefono .foglio, .telefono .finestra { width: 100%; max-height: calc(100% - var(--sopra, 0px) - 10px); border-radius: 26px 26px 0 0; }
+.telefono .foglio { padding: 10px 18px calc(22px + var(--sotto, 0px)); overscroll-behavior: contain; }
+/* Il titolo e la X restano in vista mentre il foglio scorre. */
+.telefono .foglio > .testa-foglio { position: sticky; top: -10px; z-index: 5; background: var(--sup); margin: -4px 0; padding: 4px 0; }
+.telefono .foglio > .testa-foglio h2 { min-width: 0; overflow-wrap: anywhere; }
+/* "Aggiungi" resta in vista in fondo anche quando il foglio dei file è più alto dello schermo. */
+.telefono .foglio .pulsante[data-azione="aggiungi-file"] { position: sticky; bottom: 0; z-index: 4; flex-shrink: 0; box-shadow: 0 -8px 12px 2px var(--sup), 0 60px 0 60px var(--sup); clip-path: inset(-20px -18px -80px); }
+.telefono .finestra.stretta, .telefono .finestra.finestra-materiale, .telefono .finestra.finestra-metti { width: 100%; }
+.telefono .finestra.finestra-lezione { width: 100%; height: calc(100% - var(--sopra, 0px) - 10px); }
+.telefono .finestra { animation: sale .3s cubic-bezier(.2, .8, .2, 1); }
+.telefono .velo.chiude .finestra { animation: scende .2s ease-in forwards; }
+.telefono .finestra .corpo { padding: 20px 18px; overscroll-behavior: contain; min-height: 0; }
+.telefono .finestra .piede { padding: 12px 18px calc(14px + var(--sotto, 0px)); flex-shrink: 0; }
+.telefono .finestra > .corpo:last-child { padding-bottom: calc(20px + var(--sotto, 0px)); }
+/* Le conferme: i due pulsanti a tutta larghezza, divisi a metà. */
+.telefono .finestra.stretta .piede > .azioni > .pulsante { flex: 1 1 0; height: auto; min-height: 52px; border-radius: 16px; padding: 8px 14px; white-space: normal; font-size: 16px; }
+.telefono .maniglia-area { padding: 6px 0 4px; }
+.telefono .riga-foglio { min-height: 58px; }
+
+/* I menu con i puntini: un foglietto in basso; si chiude toccando fuori (telefono.js). */
+.telefono .tendina {
+  position: fixed; inset: 0; z-index: 60; min-width: 0; border-radius: 0; border: none !important; box-shadow: none; justify-content: flex-end; animation: appare .18s ease-out;
+  padding: 12px 12px calc(12px + var(--sotto-schermo, 0px)); background: var(--velo);
+}
+.telefono .tendina button { height: auto; min-height: 56px; border-radius: 0; padding: 8px 20px; background: var(--sup); font-size: 17px; width: 100%; max-width: 560px; align-self: center; border-bottom: 1px solid var(--riga); }
+.telefono .tendina button:first-child { border-radius: 22px 22px 0 0; }
+.telefono .tendina button:last-child { border-radius: 0 0 22px 22px; border-bottom: none; }
+.telefono .tendina button:only-child { border-radius: 22px; }
+
+/* ------------------------------------------------------------------ Oggi */
+
+.marchio-oggi { display: flex; align-items: center; gap: 10px; }
+.marchio-oggi .nome { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; flex: 1 1 auto; }
+.telefono .griglia-oggi, .telefono .colonna { gap: 16px; }
+.telefono .tondo.modifica-prossima { margin: -8px -10px -8px -4px; }
+.telefono .tondo.chiudi-racconta, .telefono .tondo.togli-domanda { width: 44px; height: 44px; margin-right: -10px; }
+.telefono .racconta { flex-wrap: wrap; position: relative; }
+.telefono .racconta .testi { flex: 1 1 100%; padding-right: 36px; }
+.telefono .racconta .tondo.chiudi-racconta { position: absolute; top: 6px; right: 14px; }
+.telefono .racconta .pulsante.tenue { width: 100%; }
+.spesa-oggi .spesa-menu { margin: 0; padding: 10px 4px; }
+.spesa-oggi .spesa-menu.avviso { padding: 12px 14px; }
+.spesa-oggi:empty { display: none; }
+
+/* ------------------------------------------------------------------ Materie, Lezioni */
+
+.telefono .griglia-materie { grid-template-columns: minmax(0, 1fr); }
+.telefono .scheda-materia { gap: 12px; }
+.telefono .scheda-materia .nome { overflow-wrap: anywhere; }
+.telefono .scheda-materia .pillola.avviso { white-space: normal; text-align: center; max-width: 96px; line-height: 1.2; }
+.telefono .pillola.scelta { min-height: 44px; }
+.telefono .testa-pagina .pulsante.pieno.medio { height: 48px; padding: 0 18px; border-radius: 15px; }
+
+/* Una lezione su due righe: titolo sopra, stato sotto il titolo; a destra i puntini. */
+.telefono .riga-lezione-elenco { flex-wrap: wrap; column-gap: 8px; row-gap: 0; padding: 10px 0; }
+.telefono .riga-lezione-elenco > button { flex: 1 1 calc(100% - 60px) !important; order: 1; }
+.telefono .riga-lezione-elenco > .menu-piccolo { order: 2; margin-right: -8px; }
+.telefono .riga-lezione-elenco > .menu-piccolo .tondo { background: none; }
+.telefono .riga-lezione-elenco > .stato-lezione { order: 3; flex: 1 1 calc(100% - 60px); justify-content: flex-start; min-width: 0; padding-left: 56px; }
+.telefono .riga-lezione-elenco > .stato-lezione + span { order: 4; display: inline-flex; width: auto !important; margin-right: 5px; }
+.telefono .riga-lezione-elenco .forte { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ Materia, cartella, Cosa chiede il prof */
+
+.telefono .testata-materia .dentro { padding: 10px 16px 18px; flex-direction: column; align-items: stretch; gap: 10px; }
+.comandi-materia { display: flex; align-items: center; gap: 10px; }
+.comandi-materia .spazio { flex-grow: 1; }
+.telefono .testata-materia h1 { font-size: 28px; overflow-wrap: anywhere; }
+.telefono .testata-cartella h1 { font-size: 26px; }
+.telefono .testata-cartella .icona-cartella { width: 26px; height: 26px; }
+/* Sul telefono i file si aggiungono con Aggiungi: il riquadro per trascinarli non serve. */
+.telefono .colonna-zona { display: none; }
+.telefono .zona-trascina[data-zona="gemini"] { border: none; background: none; padding: 0; align-items: stretch; }
+.telefono .zona-trascina[data-zona="gemini"] > svg.icona, .telefono .zona-trascina[data-zona="gemini"] > .titolo-zona { display: none; }
+.telefono .zona-trascina[data-zona="gemini"] .pulsante { height: 50px; border-radius: 16px; font-size: 16px; }
+.telefono .elenco { padding: 4px 14px; }
+.telefono .fondo-fisso { bottom: 12px; }
+.telefono .segmenti.binario button { height: 44px; }
+.telefono .mat-legami { padding-left: 34px; }
+.telefono .pillole-cartella .nl-pillola { min-height: 44px; }
+.telefono .prof-apri { padding: 16px; }
+.telefono .scheda { padding: 18px 16px; }
+.telefono .scheda.compatta, .telefono .scheda.racconta { padding: 16px; }
+.telefono .scheda.vuoto { padding: 20px 16px; }
+.telefono .prof-cima, .telefono .prof-griglia, .telefono .prof-corpo { gap: 16px; }
+.telefono .prof-cima .prof-argomenti { grid-template-columns: minmax(0, 1fr); }
+.telefono .prof-cima .prof-argomento:not(:first-child) { border-top: 1px solid var(--riga); }
+.telefono .pulsante.prof-comando { padding: 0 14px; gap: 8px; }
+@media (max-width: 385px) { .telefono .comandi-cartella { gap: 8px; } .telefono .pulsante.prof-comando { padding: 0 11px; gap: 6px; font-size: 14px; } }
+.telefono .prof-testa { gap: 12px; }
+.telefono .prof-testa > div { flex: 1 1 0; }
+.telefono .prof-testa > .pulsante.testo { flex: 1 1 100%; justify-content: flex-start; padding: 0; }
+.telefono .prof-piede { margin: 0 -16px -28px; padding: 14px 16px 14px; }
+.telefono .prof-piede .prof-esito { flex: 1 1 100%; }
+.telefono .prof-piede .prof-esito:empty { display: none; }
+.telefono .prof-piede .azioni { flex: 1 1 100%; }
+.telefono .prof-piede .azioni .pulsante { flex: 1 1 0; }
+.telefono .prof-modifica textarea.campo { max-height: none; }
+
+/* ------------------------------------------------------------------ Com'è andata */
+
+.telefono .testa-esito { flex-wrap: wrap; }
+.telefono .testa-esito > div { flex: 1 1 100%; }
+.telefono .testa-esito .pulsante.testo { padding: 0; }
+.telefono .corpo-esito { max-width: none; }
+.telefono[data-vista="racconta"] .pagina > div > .pulsante.pieno { width: 100%; }
+
+/* ------------------------------------------------------------------ Nuova lezione, materiale, materia */
+
+.telefono .finestra-lezione .corpo { padding: 18px 14px calc(18px + var(--sotto, 0px)); }
+.telefono .nl-testa { gap: 10px; }
+.telefono .nl-sezione { padding: 18px 16px; }
+.telefono .nl-riepilogo { padding: 18px 16px; }
+.telefono .nl-cerca { width: 100%; background: var(--fondo); }
+.telefono .nl-modi .spazio { display: none; }
+.telefono .nl-mat .t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.telefono .nl-barra { bottom: -10px; padding: 8px 8px 8px 16px; }
+.telefono .nl-barra .pulsante.pieno.nl-prepara { text-wrap: balance; line-height: 1.2; }
+.telefono .mat-corpo { padding: 18px 18px 0; overscroll-behavior: contain; }
+/* Salva ed Elimina restano in vista mentre il resto scorre. */
+.telefono .mat-piede { position: sticky; bottom: 0; z-index: 3; margin: 0 -18px; padding: 12px 18px calc(14px + var(--sotto, 0px)); background: var(--fondo); border-top: 1px solid var(--riga); }
+.telefono .cerchi-colore { grid-template-columns: repeat(auto-fill, 44px); justify-content: space-between; gap: 12px 8px; }
+.altra-foto { align-self: flex-start; }
+
+/* ------------------------------------------------------------------ Per Gemini, Impostazioni, abbinamento */
+
+.telefono .pulsante.tenue.alto { white-space: normal; }
+.telefono .voce-imp { gap: 10px; }
+.telefono .voce-imp .testi { flex: 1 1 100%; }
+.telefono .voce-imp .testi .nome, .telefono .voce-imp .testi .secondario { overflow-wrap: anywhere; }
+.telefono .voce-imp .valore { flex: 1 1 100%; min-width: 0; }
+.telefono .voce-imp .valore:has(> .pulsante) { flex: 0 0 auto; }
+.telefono .voce-imp:has(> .valore > .pulsante), .telefono .voce-imp:has(> .valore > .tetto-campo) { flex-wrap: nowrap; }
+.telefono .voce-imp:has(> .valore > .pulsante) .testi, .telefono .voce-imp:has(> .valore > .tetto-campo) .testi { flex: 1 1 0; }
+.telefono .voce-imp .valore:has(> .tetto-campo) { flex: 0 0 auto; }
+.telefono .voce-imp.interruttore { flex-wrap: nowrap; }
+.telefono .voce-imp.interruttore .testi { flex: 1 1 0; }
+.telefono .voce-imp .segmenti { min-width: 0; width: 100%; }
+.telefono .voce-imp .segmenti button { font-size: 14px; padding: 0 2px; }
+.telefono .voce-imp .valore > .campo { width: 100%; min-width: 0 !important; }
+.telefono .tetto-campo .campo { width: 92px; }
+
+.telefono .abbina { min-height: 0; height: 100%; align-items: flex-start; padding: calc(var(--sopra, 0px) + 32px) 16px calc(var(--sotto, 0px) + 24px); }
+.telefono .abbina .scheda { margin: auto 0; padding: 24px 18px; }
+.telefono .abbina h1 { font-size: 24px; }
+
+/* ------------------------------------------------------------------ Visita guidata */
+
+.telefono .visita-fumetto:not(.centrato) { left: 12px !important; right: 12px; width: auto; max-width: 420px; margin: 0 auto; padding: 16px 18px; }
+.telefono .visita-fumetto .destra { align-items: center; }
+.telefono .visita-fumetto .destra .pulsante { height: 46px; }
+.telefono .visita-fumetto.centrato { width: min(360px, calc(100% - 24px)); }
+/* Al posto del mouse: il dito che tocca. */
+.telefono .tasto-disegnato { padding: 8px 14px 8px 10px; }
+.telefono .tasto-disegnato .tasto { min-width: 0; width: 22px; height: 22px; padding: 0; border-radius: 999px; border: 3px solid var(--acc); background: var(--acc-tenue); }
+.telefono .tasto-disegnato .tasto svg { display: none; }

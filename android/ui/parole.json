@@ -1,0 +1,162 @@
+{
+  "base.js": [
+    [
+      "Il server non riconosce più questo computer",
+      "Il server non riconosce più questo telefono"
+    ],
+    [
+      "Collegare di nuovo questo computer?",
+      "Collegare di nuovo questo telefono?"
+    ],
+    [
+      "Le lezioni scaricate su questo computer si tolgono.",
+      "Le lezioni scaricate su questo telefono si tolgono."
+    ]
+  ],
+  "pagine.js": [
+    [
+      "Scaricata sul computer",
+      "Scaricata sul telefono"
+    ],
+    [
+      "Tolta dal computer.",
+      "Tolta dal telefono."
+    ],
+    [
+      "Togli dal computer",
+      "Togli dal telefono"
+    ],
+    [
+      "Non riesco ad aprire questi file dal computer.",
+      "Non riesco ad aprire questi file."
+    ],
+    [
+      "'\" dal computer.'",
+      "'\".'"
+    ],
+    [
+      ": non riesco a leggerlo dal computer",
+      ": non riesco a leggerlo"
+    ],
+    [
+      "seleziona il testo qui sotto e copialo con Ctrl+C.",
+      "seleziona il testo qui sotto e copialo."
+    ],
+    [
+      "Il server non riconosce più questo computer",
+      "Il server non riconosce più questo telefono"
+    ],
+    [
+      "Scollegare questo computer?",
+      "Scollegare questo telefono?"
+    ],
+    [
+      "Le lezioni scaricate su questo computer si tolgono.",
+      "Le lezioni scaricate su questo telefono si tolgono."
+    ],
+    [
+      "gruppo('Sul computer'",
+      "gruppo('Sul telefono'"
+    ],
+    [
+      "' per il computer'",
+      "' per il telefono'"
+    ],
+    [
+      "Si installa da sola quando chiudi Lectio.",
+      "Si installa da sola quando lasci Lectio."
+    ],
+    [
+      "è pronta: premi Aggiorna adesso.",
+      "è pronta: tocca Aggiorna adesso."
+    ]
+  ],
+  "verifiche.js": [
+    [
+      "Non riesco ad aprire questi file dal computer.",
+      "Non riesco ad aprire questi file."
+    ],
+    [
+      "Non riesco a leggerlo dal computer.",
+      "Non riesco a leggerlo."
+    ]
+  ],
+  "visita.js": [
+    [
+      "Fai clic su ",
+      "Tocca "
+    ],
+    [
+      "Con un clic la vedi tutta e la correggi.",
+      "Toccala per vederla tutta e correggerla."
+    ],
+    [
+      "poi trascina qui il file.",
+      "poi aggiungi qui il file."
+    ],
+    [
+      "Fai clic qui per vedere cosa puoi fare.",
+      "Tocca qui per vedere cosa puoi fare."
+    ],
+    [
+      "Un clic su un cerchio e leggi la spiegazione.",
+      "Tocca un cerchio e leggi la spiegazione."
+    ],
+    [
+      "Se ti agita, fai clic e sparisce.",
+      "Se ti agita, toccalo e sparisce."
+    ],
+    [
+      "icona('mouse')), 'Clic')",
+      "icona('mouse')), 'Tocca')"
+    ],
+    [
+      "tasto: 'invia'",
+      "tasto: 'clic'"
+    ],
+    [
+      "tasto: 'spazio'",
+      "tasto: 'clic'"
+    ],
+    [
+      "tasto: 'due'",
+      "tasto: 'clic'"
+    ],
+    [
+      "const fw = 380;",
+      "const fw = Math.min(420, W - 24);\n    const su = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sopra')) || 0);\n    const giu = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sotto')) || 0);\n    // Il tasto disegnato non ci sta né a destra né sotto: va sopra il pezzo, e il fumetto gli lascia il posto.\n    const tastoSu = v.tasto.style.display !== 'none' && r.x + r.w + 26 + (v.tasto.offsetWidth || 130) > W && r.y + r.h + 46 > H - 8;\n    const posto = tastoSu ? 62 : 16;"
+    ],
+    [
+      "if (r.y + r.h + 16 + fh <= H - 12)",
+      "if (r.y + r.h + 16 + fh <= H - giu)"
+    ],
+    [
+      "else if (r.y - 16 - fh >= 12) { fy = r.y - 16 - fh; fx = r.x; }",
+      "else if (r.y - posto - fh >= su) { fy = r.y - posto - fh; fx = r.x; }"
+    ],
+    [
+      "else { fx = r.x - 16 - fw; fy = r.y; }",
+      "else { fx = 12; fy = r.y - su > H - giu - r.y - r.h ? su : H - giu - fh; }"
+    ],
+    [
+      "return { x: x1 - m, y: y1 - m, w: x2 - x1 + 2 * m, h: y2 - y1 + 2 * m };",
+      "return A.visitaRitaglia({ x: x1 - m, y: y1 - m, w: x2 - x1 + 2 * m, h: y2 - y1 + 2 * m });"
+    ],
+    [
+      "bersaglio: ['[data-visita=\"paragrafo\"]', '[data-visita=\"mano\"]'],",
+      "bersaglio: ['[data-visita=\"mano\"]'],"
+    ],
+    [
+      "v.preparando = false;\n    posiziona();",
+      "v.preparando = false;\n    A.visitaInVista(p);\n    posiziona();"
+    ],
+    [
+      "fy = Math.max(12, Math.min(H - fh - 12, fy));",
+      "fy = Math.max(su, Math.min(H - fh - giu, fy));"
+    ],
+    [
+      "Math.min(H - 54, r.y + r.h + 8));",
+      "fy > r.y || tastoSu ? Math.max(su, r.y - 50) : Math.min(H - 54, r.y + r.h + 8));"
+    ]
+  ]
+}

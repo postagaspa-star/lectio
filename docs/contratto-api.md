@@ -501,7 +501,9 @@ tastiera); il server la corregge.
   lo zip contiene `Lectio\versione.json` (`codice`, `nome`, coperto dalla firma) e si accetta solo con `codice` più
   alto del programma. Si installa quando Lectio si chiude (o al primo avvio dopo, e poi si riapre). Android: il
   controllo delle 12 ore e quello un minuto dopo che si lascia l'app installano senza chiedere, mai con l'app sullo
-  schermo o una lezione che suona (in quel caso si scarica soltanto).
+  schermo o una lezione che suona (in quel caso si scarica soltanto). La prima volta Android chiede conferma.
+- App Android 2.0.0: stesse richieste del programma PC, perché la pagina è la stessa (`pc/ui`); le fa il programma
+  Kotlin, che aggiunge il token. La pagina non vede mai il token.
 
 ### 15.3 Materie: creazione e modifica
 Già in sezione 4 (`POST/PATCH/DELETE /api/materie`). In più: `prof` facoltativo (0-40 caratteri), `nome`

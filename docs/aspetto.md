@@ -1,6 +1,7 @@
 # Lectio — aspetto e uso
 
-Guida comune all'app Android e al programma PC. Il prototipo sta in `docs/prototipo/` (tela Design:
+Guida comune all'app Android e al programma PC. Dalla 2.0.0 l'app del telefono è la stessa interfaccia del PC
+adattata allo schermo: le differenze stanno nella sezione 48. Il prototipo sta in `docs/prototipo/` (tela Design:
 `Main` = Oggi, `Materia`, `NuovaLezione`, `Lettore`, `Gemini`, `Pc`): aprire quei file e riprodurne misure,
 colori, pesi e spaziature. Quello che il prototipo non mostra si fa nello stesso stile, seguendo questa guida.
 
@@ -1132,7 +1133,7 @@ Nomi per il codice (minuscoli, senza accenti; il server e le app accettano solo 
 ambra). Nomi a schermo: la stessa parola con la maiuscola.
 
 **Valori completi.** PC: come `.m-*` in `stile.css` (quattro valori chiari, tre scuri; il pieno non cambia).
-Android: nella `TAVOLOZZA` vanno pieno, tenue e testo chiari; il tema scuro lo calcola `coloreMateria`.
+Android: gli stessi, dalla 2.0.0 (prima il tema scuro lo calcolava l'app: le colonne "Android" qui sotto sono di allora).
 
 | Nome | Pieno | Tenue | Testo | Scuro | Tenue scuro | Testo scuro | "Scuro" scuro |
 |---|---|---|---|---|---|---|---|
@@ -1879,3 +1880,28 @@ Nella finestra di un file c'è anche la **Data**.
 
 Visa Product Design (caselle per liste corte, file che si tolgono in ogni momento), SAP Fiori (pillole fino a circa otto
 opzioni), DWP Design System (file aggiunti e file mandati sono due cose diverse, e si vede).
+
+## 48. Il telefono è l'interfaccia del PC (app 2.0.0, richiesta di Andrea del 16/12)
+
+Una fonte sola: `pc/ui`. L'app del telefono la mostra in una WebView con quattro file in più, in `android/ui`:
+`telefono.css` e `telefono.js` (struttura, fogli, materie), `telefono-studio.css` e `telefono-studio.js` (lettore, schemi,
+mappe, verifiche). `ponte.js` la collega al programma Android e `parole.json` / `parole-studio.json` cambiano le parole che
+sul telefono non vanno ("computer", "clic") e agganciano poche righe. Li mette insieme `prepara.mjs` mentre si fa l'APK.
+**Una schermata nuova si fa in `pc/ui`**; qui si aggiunge solo quello che su uno schermo stretto o con le dita non va.
+
+- **Navigazione:** la barra in basso della sezione 2. Sparisce nel lettore, nella verifica e con la tastiera aperta. Le
+  Impostazioni dall'ingranaggio in Oggi; la spesa del mese in fondo a Oggi. Freccia in alto a sinistra nelle pagine interne.
+- **Barra di stato:** la striscia in alto prende il colore della materia.
+- **Fogli e finestre:** salgono dal basso, titolo e X fermi in alto, **Aggiungi** fermo in basso. I menu con i puntini
+  sono un foglietto in basso. Indietro chiude prima quelli.
+- **Aggiungi:** Scatta una foto (con **Scatta un'altra**), Galleria, File o zip, Appunti, Interrogazione orale. Da un'altra
+  app: Condividi, Lectio, la materia.
+- **Schema:** una colonna, Indice in una pillola ferma in alto. Un tocco su un pezzo mostra **Non ho capito**.
+- **Mappe e foto:** un dito sposta, due ingrandiscono; sulle foto il doppio tocco avvicina.
+- **Verifica:** tempo, Domande e Consegna sempre in alto; la barra della matematica sopra la tastiera; **Scatta una foto**
+  accanto a Foto o file.
+- **Domande della lezione:** la scheda resta intera sopra la tastiera. A schermo spento il tasto play ripete la domanda
+  (o la salta, se la lezione ha le domande saltabili), come i tasti multimediali sul PC.
+- **Niente "hover"** e la tastiera si apre quando si tocca un campo, non quando si apre un foglio. Quello che sul PC dice il
+  suggerimento del mouse (perché un pulsante è spento) lo dice un tocco.
+- **Notifiche:** il permesso si chiede una volta, finita la visita guidata.
