@@ -97,15 +97,15 @@ centesimi in più per ogni aggiornamento); se quella chiamata non riesce, resta 
 `GET /api/materie/{id}/scheda` ha in più (un'app che non li conosce li ignora):
 ```json
 "verifiche": {
-  "struttura": "1) Tabella da completare: 6 equivalenze e 8 numeri in notazione scientifica.\n2) Tre problemi brevi.\n3) L'ultimo problema chiede di motivare il ragionamento.",
-  "contesto": "Problemi con situazioni reali: un terreno su cui costruire case, la distanza Terra-Luna.",
-  "consegne": ["Scomponi i seguenti polinomi [8 punti]:", "ILLUSTRA IL RAGIONAMENTO: motiva i passaggi logici."],
+  "struttura": "1) Una tabella da completare, una quindicina di voci brevi.\n2) Tre problemi brevi.\n3) L'ultimo problema chiede di motivare il ragionamento.",
+  "contesto": "Problemi con situazioni reali della vita di tutti i giorni da cui ricavare i dati.",
+  "consegne": ["Scomponi … [8 punti]:", "ILLUSTRA IL RAGIONAMENTO: motiva i passaggi logici."],
   "punti": "Punti scritti accanto a ogni esercizio.", "punti_totali": 30, "sufficienza": 18,
   "regole_punti": ["0,5 con imprecisione", "Il participio passato deve essere corretto"],
-  "difficolta": "Esercizi diretti sulle regole, l'ultimo più difficile (equazione con il parametro).",
+  "difficolta": "Esercizi diretti sulle regole, l'ultimo più difficile.",
   "approfondimento": "Chiede il perché dei passaggi, non solo il risultato.",
   "cosa_da": "Due testi da leggere con le domande sotto.",
-  "richieste": ["Specificare se l'equazione è pura, spuria o completa"]
+  "richieste": ["Dire di che tipo è ogni esercizio prima di svolgerlo"]
 },
 "interrogazioni": {
   "inizio": "Parte con una domanda larga sull'argomento e lascia parlare.",
@@ -113,13 +113,22 @@ centesimi in più per ogni aggiornamento); se quella chiamata non riesce, resta 
   "durata": "Più studenti insieme, 4-6 domande a testa.",
   "profondita": "Vuole le definizioni precise e il perché.",
   "cosa_vuole": ["Definizioni precise"],
-  "esempi": ["Ti ricordi perché per i pitagorici il numero è il principio?"]
+  "esempi": ["Ti ricordi perché …?"]
 }
 ```
+- **Regole generali (server 1.6.7, richiesta di Andrea del 16/12/2026).** Il modulo dice come chiede il prof, mai di che cosa
+  parlavano le verifiche lette: la prossima sarà su altro. L'AI elenca a parte gli argomenti che ha visto
+  (`argomenti_visti`, non esce dall'API); se una voce ne nomina uno, o nomina un nome proprio dei documenti, una seconda
+  chiamata la fa riscrivere, e quelle che restano il server le toglie (`app/regole.py`). Lo stesso controllo vale per
+  `cosa_corregge`, `cosa_premia` e `consigli`. Quello che scrive Andrea non si tocca. Nelle voci copiate (`consegne`,
+  `esempi`) l'argomento è «…» e ogni pezzo che resta deve essere nel documento.
+- Gli `argomenti` già chiesti restano nella scheda, ma a chi prepara lezioni, schemi, verifiche di prova e opzioni di «Com'è
+  andata» arrivano solo quelli che c'entrano con il titolo, o che sono nei file di studio scelti apposta (con tutto il
+  materiale della materia decide solo il titolo); alla correzione di una prova non arrivano. Una verifica vecchia su un altro argomento serve solo per la forma.
 - I due oggetti ci sono sempre; un campo vuoto è `""`, `[]` o `null`. Le app mostrano solo i campi pieni e nascondono una
   parte del tutto vuota. `interrogazioni` l'AI la compila solo dalle interrogazioni e dagli esiti orali, `verifiche` solo
   dalle verifiche e dagli esiti scritti: senza quei documenti resta vuota.
-- `consegne` ed `esempi` sono copiati parola per parola dai documenti (le `consegne` solo dalle verifiche, mai dagli esiti) e
+- `consegne` ed `esempi` sono copiati dai documenti, con «…» al posto dell'argomento (le `consegne` solo dalle verifiche, mai dagli esiti) e
   arrivano senza il numero davanti e con le formule in testo normale; ogni altra voce l'AI la scrive solo con una prova
   copiata dai documenti, e il server scarta quelle senza prova. `punti_totali` (intero) e `sufficienza` (numero, anche con
   il mezzo punto) solo se sono scritti nei documenti.

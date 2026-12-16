@@ -14,7 +14,7 @@ import logging
 import sqlite3
 import threading
 
-from . import ai, db, prompt, titoli
+from . import ai, db, prompt, regole, titoli
 from .rete import ErroreFornitore
 from .spesa import TettoRaggiunto
 
@@ -110,7 +110,7 @@ def prepara(ctx, evento_id: int, scheda: dict | None) -> list[dict]:
                 letti, altri = _materiale(conn, e["materia_id"], e["argomento"] or "")
         if prima.get("da") == mia:
             return _in_uscita(prima["voci"])
-        ricorrenti = [a["nome"] for a in (scheda or {}).get("argomenti") or [] if isinstance(a, dict) and a.get("nome")]
+        ricorrenti = [a["nome"] for a in (regole.adatta(scheda, e["argomento"] or "") or {}).get("argomenti") or [] if isinstance(a, dict) and a.get("nome")]
         da = mia
         try:
             oggetto = ai.chiedi_json(

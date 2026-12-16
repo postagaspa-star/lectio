@@ -27,7 +27,7 @@ Prof: Ti ricordi perché per i pitagorici il numero è il principio?"""
 MODULO_AI = {
     "domande": [{"doc": "V1", "testo": "Completa la seguente tabella:", "tipo": "esercizio", "argomento": "Equivalenze"}],
     "verifiche": {
-        "struttura": {"frase": "Una tabella di equivalenze, poi un problema da ragionare.", "prova": "Completa la seguente tabella"},
+        "struttura": {"frase": "Una tabella da completare, poi un problema da ragionare.", "prova": "Completa la seguente tabella"},
         "consegne": ["ILLUSTRA IL RAGIONAMENTO: motiva i passaggi logici.", "Rispondi in dieci righe."],
         "punti": {"frase": "Punti accanto a ogni esercizio.", "totale": 30, "sufficienza": 18, "prova": "TOT 22 / 30 pt."},
         "regole_punti": [{"frase": "Mezzo punto in meno per un'imprecisione", "prova": "0,5 con imprecisione"},
@@ -68,7 +68,7 @@ def test_modulo_dalle_verifiche_e_dalle_interrogazioni_con_le_prove(client, auth
     s = scheda(client, auth, m["id"])
     v, i = s["verifiche"], s["interrogazioni"]
     assert s["stato"] == "pronta"
-    assert v["struttura"] == "Una tabella di equivalenze, poi un problema da ragionare."
+    assert v["struttura"] == "Una tabella da completare, poi un problema da ragionare."
     assert v["consegne"] == ["ILLUSTRA IL RAGIONAMENTO: motiva i passaggi logici."]  # quella inventata non c'è
     assert v["punti_totali"] == 30 and v["sufficienza"] == 18 and v["punti"] == "Punti accanto a ogni esercizio."
     assert v["regole_punti"] == ["Mezzo punto in meno per un'imprecisione"]  # senza prova non passa

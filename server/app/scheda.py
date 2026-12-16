@@ -11,7 +11,7 @@ import logging
 import re
 import sqlite3
 
-from . import ai, clock, db, prompt, stile
+from . import ai, clock, db, prompt, regole, stile
 from .rete import ErroreFornitore
 from .spesa import TOKEN_MODULO_USCITA, TOKEN_SCHEDA_USCITA, TettoRaggiunto
 
@@ -297,7 +297,39 @@ def copiata_pulita(voce: str, massimo: int = 200) -> str:
     return _testo(stile.formule_in_testo(_NUMERO_INIZIALE.sub("", voce)), massimo)
 
 
-def modulo_dai_documenti(parte: str, v, testo: str, parole: set[str], copie: tuple[str, set[str]] | None = None) -> dict:
+def _copiata(voce: str, testo: str, parole: set[str]) -> bool:
+    """Una consegna con «…» al posto dell'argomento: ogni pezzo che resta deve essere nel documento."""
+    parti = regole.pezzi(voce)
+    return bool(parti) and all(_trovata(p, testo, parole) for p in parti)
+
+
+def _generali(frasi: list[str], visti: list[str], testo: str) -> list[str]:
+    """Via le frasi che nominano un argomento delle verifiche lette: per la prossima non valgono (1.6.7)."""
+    return [f for f in frasi if not regole.nominati(f, visti, testo)]
+
+
+def specifiche(m: dict, visti: list[str], testo: str) -> list[tuple[str, str, list[str]]]:
+    """Le voci del modulo com'è arrivato dall'AI che nominano un argomento: (campo, frase, argomenti nominati)."""
+    uscita = []
+    for parte, campi in MODULO.items():
+        v = m.get(parte)
+        if not isinstance(v, dict):
+            continue
+        for k, tipo in campi.items():
+            x = v.get(k)
+            voci = x if isinstance(x, list) else [x] if isinstance(x, dict) else []
+            if tipo == "numero":
+                continue
+            for voce in voci:
+                frase = _testo(voce.get("frase") if isinstance(voce, dict) else voce, 300)
+                nomi = regole.nominati(frase, visti, None if k in COPIATE else testo) if frase else []
+                if nomi:
+                    uscita.append((k, frase, nomi))
+    return uscita
+
+
+def modulo_dai_documenti(parte: str, v, testo: str, parole: set[str], copie: tuple[str, set[str]] | None = None,
+                         visti: list[str] = ()) -> dict:
     """La parte del modulo scritta dall'AI: resta solo quello che ha una prova nei documenti di quella parte (le verifiche
     per `verifiche`, le interrogazioni per `interrogazioni`), come il resto della scheda. Le voci copiate (consegne,
     domande) si cercano in `copie` quando c'è: le consegne solo nelle verifiche vere, mai nei racconti degli esiti."""
@@ -309,13 +341,15 @@ def modulo_dai_documenti(parte: str, v, testo: str, parole: set[str], copie: tup
         if tipo == "testo":
             # Una lista di punti, ognuno con la sua prova: se una prova non si trova si perde quel punto, non il campo.
             punti = x if isinstance(x, list) else [x] if isinstance(x, dict) else []
-            uscita[k] = _righe([_frase_chiusa(f) for f in _con_prova(punti, testo, parole, massimo_voci=RIGHE_MODULO)])
+            uscita[k] = _righe([_frase_chiusa(f) for f in _generali(_con_prova(punti, testo, parole, 12), visti, testo)[:RIGHE_MODULO]])
         elif tipo == "lista" and k in COPIATE:
             dove, dove_parole = copie if copie is not None else (testo, parole)
-            voci = _lista_testi(x, massimo_voci=12, massimo=LUNGHEZZA_VOCI.get(k, 200))
-            uscita[k] = [copiata_pulita(t, LUNGHEZZA_VOCI.get(k, 200)) for t in voci if dove and _trovata(t, dove, dove_parole)][:6]
+            voci = _lista_testi([regole.con_segnaposto(t) for t in x if isinstance(t, str)] if isinstance(x, list) else x,
+                                massimo_voci=12, massimo=LUNGHEZZA_VOCI.get(k, 200))
+            uscita[k] = [copiata_pulita(t, LUNGHEZZA_VOCI.get(k, 200)) for t in voci
+                         if dove and _copiata(t, dove, dove_parole) and not regole.nominati(t, visti)][:6]
         elif tipo == "lista":
-            uscita[k] = _con_prova(x, testo, parole, massimo_voci=6)
+            uscita[k] = _generali(_con_prova(x, testo, parole, 12), visti, testo)[:6]
     if parte == "verifiche":
         vecchi = v.get("punti") if isinstance(v.get("punti"), dict) else {}  # come lo scriveva la scheda fino al 24/11
         totale = _intero(v.get("totale", vecchi.get("totale")))
@@ -337,8 +371,10 @@ def per_le_prove(testo: str) -> str:
     return _normale(testo if leggibile == testo else f"{testo}\n{leggibile}")
 
 
-def modulo_da(m: dict, documenti: list[dict], esiti: list[dict]) -> dict:
-    """Le due parti del modulo dalla risposta della sua chiamata (5.1): ogni parte con le prove dei suoi documenti."""
+def modulo_da(m: dict, documenti: list[dict], esiti: list[dict], argomenti: list[str] = ()) -> dict:
+    """Le due parti del modulo dalla risposta della sua chiamata (5.1): ogni parte con le prove dei suoi documenti, e
+    solo le regole generali (`argomenti` sono quelli delle domande lette, più gli `argomenti_visti` del modulo)."""
+    visti = [*argomenti, *regole.lista(m.get("argomenti_visti"))]
     prove = {d["id"]: per_le_prove(d["testo"]) for d in documenti}
     esiti_t = [(e.get("tipo"), _normale(" ".join(e["uscite"] + e["altre"]))) for e in esiti]
     solo_verifiche = " ".join(prove[d["id"]] for d in documenti if d.get("tipo") == "verifica")
@@ -347,8 +383,8 @@ def modulo_da(m: dict, documenti: list[dict], esiti: list[dict]) -> dict:
                      + [t for tipo, t in esiti_t if tipo == "orale"])
     return {
         "verifiche": modulo_dai_documenti("verifiche", m.get("verifiche"), scritti, set(scritti.split()),
-                                          copie=(solo_verifiche, set(solo_verifiche.split()))),
-        "interrogazioni": modulo_dai_documenti("interrogazioni", m.get("interrogazioni"), orali, set(orali.split())),
+                                          copie=(solo_verifiche, set(solo_verifiche.split())), visti=visti),
+        "interrogazioni": modulo_dai_documenti("interrogazioni", m.get("interrogazioni"), orali, set(orali.split()), visti=visti),
     }
 
 
@@ -397,16 +433,24 @@ def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None
     tutto = " ".join(testi.values())
     parole = set(tutto.split())
     lunghezza = o.get("lunghezza_risposte")
+    modulo = modulo if modulo is not None else o
+    chiesti = argomenti_di(o)
+    visti = [*chiesti, *regole.lista(modulo.get("argomenti_visti"))]
     return {
-        **modulo_da(modulo if modulo is not None else o, documenti, esiti),
+        **modulo_da(modulo, documenti, esiti, chiesti),
         "argomenti": argomenti,
         "tipi_domanda": tipi,
-        "cosa_corregge": _con_prova(o.get("cosa_corregge"), tutto, parole),
-        "cosa_premia": _con_prova(o.get("cosa_premia"), tutto, parole),
+        "cosa_corregge": _generali(_con_prova(o.get("cosa_corregge"), tutto, parole), visti, tutto),
+        "cosa_premia": _generali(_con_prova(o.get("cosa_premia"), tutto, parole), visti, tutto),
         "lunghezza_risposte": _testo(lunghezza.get("frase"), 200) if isinstance(lunghezza, dict)
         and _trovata(lunghezza.get("prova") or "", tutto, parole) else "",
-        "consigli": _con_prova(o.get("consigli"), tutto, parole, massimo_voci=6),
+        "consigli": _generali(_con_prova(o.get("consigli"), tutto, parole, massimo_voci=6), visti, tutto),
     }
+
+
+def argomenti_di(o: dict) -> list[str]:
+    """Gli argomenti delle domande lette, ognuno una volta."""
+    return list(dict.fromkeys(_testo(d.get("argomento"), 80) for d in o.get("domande") or [] if isinstance(d, dict) and d.get("argomento")))
 
 
 def valida(o: dict) -> list[str]:
@@ -725,7 +769,7 @@ def aggiorna(ctx, materia_id: int) -> None:
         log.exception("scheda %s: errore inatteso", materia_id)
         chiudi("errore", errore="Lectio ha avuto un problema aggiornando la scheda. Riprova con Aggiorna.")
         return
-    modulo = _modulo_ai(ctx, materia_id, nome_materia, documenti, esiti)
+    modulo = _modulo_ai(ctx, materia_id, nome_materia, documenti, esiti, argomenti_di(oggetto))
     dati = conta(oggetto, documenti, esiti, modulo=modulo or {})
     if modulo is None:  # la chiamata del modulo non è riuscita: resta quello di prima
         vecchi = dati_di(r)
@@ -735,17 +779,35 @@ def aggiorna(ctx, materia_id: int) -> None:
            novita=f"Ho aggiornato la scheda del prof {prof}" if prof else f"Ho aggiornato la scheda di {materia['nome']}")
 
 
-def _modulo_ai(ctx, materia_id: int, materia: dict, documenti: list[dict], esiti: list[dict]) -> dict | None:
-    """La chiamata del modulo delle verifiche (5.1), dopo quella della scheda. None se non è riuscita."""
-    try:
-        return ai.chiedi_json(
-            cassa=ctx.cassa, fornitore=ctx.testo, compito="modulo",
-            messaggi=prompt.messaggi_modulo(materia, documenti, esiti),
-            modello=ctx.settings.modello_piano, valida=valida_modulo, max_token=TOKEN_MODULO_USCITA,
-            cosa=f"Modulo delle verifiche di {materia['nome']}",
-            dati={"materia": materia, "documenti": documenti, "esiti": esiti},
-            materia_id=materia_id,
-        )
-    except (TettoRaggiunto, ErroreFornitore, ai.RispostaNonUsabile) as e:
-        log.warning("scheda %s: modulo delle verifiche non aggiornato (%s)", materia_id, getattr(e, "frase", e))
+def _modulo_ai(ctx, materia_id: int, materia: dict, documenti: list[dict], esiti: list[dict], argomenti: list[str]) -> dict | None:
+    """La chiamata del modulo delle verifiche (5.1), dopo quella della scheda. None se non è riuscita. Se qualche voce
+    nomina un argomento delle verifiche lette, una seconda chiamata la fa riscrivere come regola generale (1.6.7); quelle
+    che restano le toglie `modulo_da`."""
+    def chiedi(messaggi: list[dict], cosa: str) -> dict | None:
+        try:
+            return ai.chiedi_json(
+                cassa=ctx.cassa, fornitore=ctx.testo, compito="modulo", messaggi=messaggi,
+                modello=ctx.settings.modello_piano, valida=valida_modulo, max_token=TOKEN_MODULO_USCITA, cosa=cosa,
+                dati={"materia": materia, "documenti": documenti, "esiti": esiti}, materia_id=materia_id,
+            )
+        except (TettoRaggiunto, ErroreFornitore, ai.RispostaNonUsabile) as e:
+            log.warning("scheda %s: %s non riuscito (%s)", materia_id, cosa, getattr(e, "frase", e))
+            return None
+
+    cosa = f"Modulo delle verifiche di {materia['nome']}"
+    messaggi = prompt.messaggi_modulo(materia, documenti, esiti)
+    primo = chiedi(messaggi, cosa)
+    if primo is None:
         return None
+    testo = " ".join([d["testo"] for d in documenti] + [x for e in esiti for x in e["uscite"] + e["altre"]])
+    visti = [*argomenti, *regole.lista(primo.get("argomenti_visti"))]
+    da_rifare = specifiche(primo, visti, testo)
+    if not da_rifare:
+        return primo
+    log.info("scheda %s: %s voci del modulo parlano dell'argomento, le faccio riscrivere", materia_id, len(da_rifare))
+    secondo = chiedi(messaggi + [{"role": "assistant", "content": json.dumps(primo, ensure_ascii=False)},
+                                 {"role": "user", "content": prompt.regole_da_rifare(da_rifare)}], f"{cosa} (regole generali)")
+    if secondo is None:
+        return primo
+    secondo["argomenti_visti"] = list(dict.fromkeys(regole.lista(primo.get("argomenti_visti")) + regole.lista(secondo.get("argomenti_visti"))))
+    return secondo if len(specifiche(secondo, [*argomenti, *secondo["argomenti_visti"]], testo)) < len(da_rifare) else primo

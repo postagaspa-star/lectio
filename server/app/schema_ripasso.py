@@ -18,7 +18,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import ai, clock, controllo, db, immagini, lampo, memoria, prompt_studio, stile
+from . import ai, clock, controllo, db, immagini, lampo, memoria, prompt_studio, regole, stile
 from . import scheda as schede
 from .cartella import Cartella
 from .lezione import Annullata, ErroreLezione
@@ -536,7 +536,8 @@ class PreparazioneSchema:
         brani = memoria.senza_doppioni(brani)  # la stessa pagina fotografata due volte si legge una volta
         self.c.scrivi("lettura.json", {"argomento": self.riga["argomento"], "indicazioni": self.riga["indicazioni"],
                                        "materia": {"nome": self.riga["materia_nome"], "prof": self.riga["materia_prof"]},
-                                       "evento": evento, "scheda": scheda, "brani": brani})
+                                       "evento": evento, "brani": brani,
+                                       "scheda": regole.adatta(scheda, self.riga["argomento"], self.riga["indicazioni"], brani if ristretti else ())})
 
     def _mappa(self) -> None:
         """Il modello piccolo legge tutto il materiale, un gruppo alla volta, e segna i punti da sapere."""

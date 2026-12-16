@@ -11,7 +11,7 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from . import ai, allegati, calcolo, clock, controllo, db, esercizi, lampo, memoria, prompt, prompt_studio, stile
+from . import ai, allegati, calcolo, clock, controllo, db, esercizi, lampo, memoria, prompt, prompt_studio, regole, stile
 from . import scheda as schede
 from .cartella import Cartella
 from .lezione import Annullata, ErroreLezione
@@ -562,7 +562,8 @@ class PreparazioneSimulata:
             brani = memoria.scegli(self.ctx, cerca, brani, CARATTERI_SIMULATA, materia_id=materia_id, prima=self.controlla)
         lettura = {"argomento": self.riga["argomento"], "indicazioni": self.riga["indicazioni"],
                    "materia": {"nome": self.riga["materia_nome"], "prof": self.riga["materia_prof"]},
-                   "evento": evento, "scheda": scheda, "brani": brani}
+                   "evento": evento, "brani": brani,
+                   "scheda": regole.adatta(scheda, self.riga["argomento"], self.riga["indicazioni"], brani if ristretti else ())}
         self.c.scrivi("lettura.json", lettura)
         return lettura
 

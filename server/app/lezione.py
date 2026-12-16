@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from . import ai, clock, controllo, db, memoria, misure, prompt, ripasso, stile
+from . import ai, clock, controllo, db, memoria, misure, prompt, regole, ripasso, stile
 from . import scheda as schede
 from .audio import PAUSA_CAPITOLI, PAUSA_DENTRO_PARAGRAFO, PAUSA_DOPO_DOMANDA, PAUSA_PARAGRAFI, Montatore, taglia_in_pezzi
 from .spesa import APPUNTI_MASSIMI, CARATTERI_APPUNTI_LETTI, CARATTERI_BLOCCO_MASSIMI, Cassa
@@ -535,7 +535,7 @@ class Preparazione:
             "indicazioni": self.riga.get("indicazioni") or "",
             "materia": {"nome": self.riga["materia_nome"], "prof": self.riga["materia_prof"]},
             "evento": evento,
-            "scheda": s,
+            "scheda": regole.adatta(s, self.riga["argomento"], self.riga.get("indicazioni") or "", brani if ristretti else ()),
             "nome_studente": nome,
             "brani": brani,
             "caratteri_appunti": caratteri_appunti,

@@ -457,7 +457,10 @@ class ServerFinto:
             # Il modulo delle verifiche (5.1) ha la sua chiamata: le prove prendono le parti del modulo anche dalla
             # scheda forzata, come le scrivevano fino al 24/11.
             forzata = self.scheda_forzata or {}
-            oggetto = self.modulo_forzato or {k: forzata.get(k) for k in ("verifiche", "interrogazioni")}
+            forzato = self.modulo_forzato
+            if isinstance(forzato, list):  # una risposta per ogni chiamata, l'ultima resta
+                forzato = forzato.pop(0) if len(forzato) > 1 else forzato[0]
+            oggetto = forzato or {k: forzata.get(k) for k in ("verifiche", "interrogazioni")}
         elif "Risposta attesa:" in primo:
             oggetto = self.correttore
         else:

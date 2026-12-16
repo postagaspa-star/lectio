@@ -518,8 +518,8 @@ class TestoFinto:
                 "consigli": []}
 
     def _modulo(self, d: dict) -> dict:
-        """Il modulo delle verifiche (5.1) in prova: la struttura dalla prima consegna di ogni verifica."""
+        """Il modulo delle verifiche (5.1) in prova: quante consegne si leggono all'inizio di ogni verifica."""
         righe = [r.strip() for doc in d.get("documenti") or [] if doc.get("tipo") == "verifica"
                  for r in (doc.get("testo") or "").split("\n")[:3] if len(r.split()) >= 4]
-        punti = [{"frase": f"Comincia con «{r[:80]}».", "prova": r} for r in righe[:2]]
+        punti = [{"frase": f"{n}) Una consegna scritta, da svolgere sul foglio.", "prova": r} for n, r in enumerate(righe[:2], start=1)]
         return {"verifiche": {"struttura": punti} if punti else None, "interrogazioni": None}
