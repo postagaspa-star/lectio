@@ -339,6 +339,9 @@ test('materie: primo colore libero, sottotitolo, "Basata su"', () => {
   assert.equal(L.sottoMateria({ prof: 'Rossi', conteggi: { verifiche: 4 }, centratura: { percentuale: 63 } }, true), 'Prof. Rossi · 4 verifiche lette · centratura 63%');
   assert.equal(L.prof('Prof.ssa Bianchi'), 'Prof.ssa Bianchi');
   assert.equal(L.basataSu({ verifiche: 4, interrogazioni: 1 }), 'Basata su 4 verifiche e 1 interrogazione');
+  assert.equal(L.basataSu({ verifiche: 1, interrogazioni: 0, esiti: 2 }), 'Basata su 1 verifica e 2 racconti');
+  assert.equal(L.basataSu({ verifiche: 3, interrogazioni: 1, esiti: 1 }), 'Basata su 3 verifiche, 1 interrogazione e 1 racconto');
+  assert.equal(L.basataSu({ verifiche: 0, interrogazioni: 0, esiti: 0 }), '');
   assert.equal(L.codiceValido('1234 5678'), true);
   assert.equal(L.codiceValido('1234567'), false);
 });
@@ -346,6 +349,7 @@ test('materie: primo colore libero, sottotitolo, "Basata su"', () => {
 test('rotte della pagina', () => {
   assert.deepEqual(L.leggiRotta('#materia/3'), { vista: 'materia', id: 3 });
   assert.deepEqual(L.leggiRotta('#materia/3/scheda'), { vista: 'scheda', id: 3 });
+  assert.deepEqual(L.leggiRotta('#materia/3/prof'), { vista: 'prof', id: 3 });
   assert.deepEqual(L.leggiRotta('#lettore/12'), { vista: 'lettore', id: 12 });
   assert.deepEqual(L.leggiRotta('#lezione/12'), { vista: 'lezione', id: 12 });
   assert.deepEqual(L.leggiRotta('#qualcosa'), { vista: 'oggi' });

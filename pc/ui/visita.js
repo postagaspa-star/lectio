@@ -47,9 +47,9 @@
       prepara: async () => { A.chiudiTuttiIVeli(); await vaiA('#oggi', '[data-visita="pillola-prossima"]'); },
     },
     {
-      titolo: 'Cosa chiede il prof', frase: 'L\'ho scritta io dalle tue verifiche. Puoi correggerla.', leggi: true,
+      titolo: 'Cosa chiede il prof', frase: 'La scrivo io dalle tue verifiche. Con un clic la vedi tutta e la correggi.', leggi: true,
       bersaglio: ['[data-visita="scheda-prof"]'],
-      prepara: async () => { A.chiudiTuttiIVeli(); await vaiA('#materia/' + STORIA, '[data-visita="scheda-prof"] .pillola'); },
+      prepara: async () => { A.chiudiTuttiIVeli(); await vaiA('#materia/' + STORIA, '[data-azione="apri-prof"]'); },
     },
     {
       titolo: 'Aggiungi una verifica', frase: 'Fai clic su Aggiungi.', evento: 'foglio-aggiungi', tasto: 'clic',

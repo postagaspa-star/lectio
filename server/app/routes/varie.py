@@ -22,6 +22,11 @@ CHIAVI_IMPOSTAZIONI = ("tetto_eur", "voce_predefinita", "durata_predefinita", "f
 
 # --- oggi -----------------------------------------------------------------------------------
 
+# "Com'è andata" si chiede per le verifiche degli ultimi 30 giorni preparate con Lectio; per le altre solo nella prima
+# settimana (1.6.5: anche senza niente di preparato il racconto serve alla scheda del prof).
+GIORNI_RACCONTO = 30
+GIORNI_RACCONTO_SENZA_NIENTE = 7
+
 
 def _voce_evento(conn: sqlite3.Connection, e: sqlite3.Row, oggi: date, con_lezione: bool = False) -> dict:
     materia = conn.execute("SELECT * FROM materie WHERE id = ?", (e["materia_id"],)).fetchone()
@@ -59,11 +64,12 @@ def oggi(conn: sqlite3.Connection = Depends(get_conn), s: Servizi = Depends(serv
     passati = conn.execute(
         "SELECT * FROM eventi WHERE data <= ? AND data >= ? AND esito IS NULL AND racconto_nascosto_il IS NULL"
         " ORDER BY data DESC, id DESC",
-        (fatte.isoformat(), (giorno - timedelta(days=30)).isoformat()),
+        (fatte.isoformat(), (giorno - timedelta(days=GIORNI_RACCONTO)).isoformat()),
     ).fetchall()
     da_raccontare = []
+    recenti = (giorno - timedelta(days=GIORNI_RACCONTO_SENZA_NIENTE)).isoformat()
     for e in passati:
-        if _preparato(conn, e["id"]):
+        if e["data"] >= recenti or _preparato(conn, e["id"]):
             voce = _voce_evento(conn, e, giorno)
             da_raccontare.append({"evento": voce["evento"], "materia": voce["materia"]})
     r = conn.execute(

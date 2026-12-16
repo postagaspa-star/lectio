@@ -1,7 +1,7 @@
 /*
  * Lectio per il computer: le pagine (docs/aspetto.md §3-§5, §8-§10) e i loro fogli.
  * Oggi, Materie (+ Nuova/Modifica materia), Materia (+ Aggiungi materiale, Aggiungi data, testo letto),
- * scheda del prof, Lezioni, Per Gemini, Impostazioni, Com'è andata.
+ * Lezioni, Per Gemini, Impostazioni, Com'è andata. Cosa chiede il prof sta in prof.js (§46).
  */
 (function () {
   'use strict';
@@ -335,7 +335,7 @@
         h('div', { class: 'nomi' }, h('h1', null, m.nome), sotto),
         h('div', { class: 'comandi' },
           h('button', { type: 'button', class: 'tondo', 'aria-label': 'Modifica materia', title: 'Modifica materia', onclick: () => A.apriMateria(A.materiaDi(id) || m) }, icona('appunti')))));
-    const scheda = h('section', { class: 'scheda scheda-prof ' + cm, 'data-visita': 'scheda-prof' }, A.segnaposto(3));
+    const prof = A.schedaProf(m, vivo);
     const materiale = h('div', { class: 'elenco ' + cm }, h('div', { class: 'riga' }, h('div', { class: 'segnaposto riga-finta' })));
     const zona = h('div', { class: 'zona-trascina', 'data-zona': 'materia' },
       icona('carica'), h('span', { class: 'titolo-zona' }, 'Trascina qui file, cartelle o zip'),
@@ -379,14 +379,14 @@
       SEGMENTI.forEach((x) => x.box.classList.toggle('nascosto', x !== s));
       if (A.visitaDopoDisegno) A.visitaDopoDisegno();
     }
-    // §43.1 Prima fila: Cosa chiede il prof | Prossime e sotto Da ripassare. Seconda: il binario a tutta larghezza.
-    // Terza: Materiale | Trascina qui i file. Sotto i 900 px una colonna sola, nello stesso ordine del telefono.
+    // §46 In alto Cosa chiede il prof, piccola (un clic apre i dettagli). Poi Prossime | Da ripassare, il binario a tutta
+    // larghezza, Materiale | Trascina qui i file. Sotto i 900 px una colonna sola, nello stesso ordine.
     const pag = h('div', { class: 'pagina pagina-materia' },
-      h('div', { class: 'griglia-materia', 'data-fila': 'prof' }, scheda,
-        h('div', { class: 'colonna-destra' },
-          h('div', { class: 'sezione', 'data-sezione': 'prossime' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Prossime'),
-            h('button', { type: 'button', class: 'pulsante testo', onclick: () => apriAggiungiData(m) }, 'Aggiungi data')), prossime),
-          h('div', { class: 'sezione', 'data-sezione': 'ripasso' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Da ripassare')), h('div', { class: 'colonna-ripasso' }, lampo, ripasso)))),
+      prof.el,
+      h('div', { class: 'griglia-materia', 'data-fila': 'date' },
+        h('div', { class: 'sezione', 'data-sezione': 'prossime' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Prossime'),
+          h('button', { type: 'button', class: 'pulsante testo', onclick: () => apriAggiungiData(m) }, 'Aggiungi data')), prossime),
+        h('div', { class: 'sezione', 'data-sezione': 'ripasso' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Da ripassare')), h('div', { class: 'colonna-ripasso' }, lampo, ripasso))),
       h('div', { class: 'sezione', 'data-sezione': 'binario' }, binario, lezioni, schemi, simulate),
       h('div', { class: 'griglia-materia', 'data-fila': 'materiale' },
         h('div', { class: 'sezione', 'data-sezione': 'materiale' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Materiale'),
@@ -432,12 +432,7 @@
       if (lista.some((x) => ['in_coda', 'in_preparazione', 'in_correzione'].includes(x.stato))) timerSimulate = setTimeout(() => { if (vivo()) caricaSimulate(); }, T.stato);
     }
 
-    async function caricaScheda() {
-      const r = await A.api.get('/server/api/materie/' + id + '/scheda');
-      if (!vivo()) return;
-      if (!r.ok) { svuota(scheda, h('h2', { class: 'titolo-sezione' }, 'Cosa chiede il prof'), A.erroreConRiprova(r, caricaScheda)); return; }
-      disegnaScheda(scheda, r.dati, m, caricaScheda);
-    }
+    let leggeva = false;
     async function caricaMateriale() {
       const [r, rc] = await Promise.all([A.api.get('/server/api/materie/' + id + '/materiale'), A.cartelle.carica(id)]);
       if (!vivo()) return;
@@ -455,7 +450,12 @@
         fuori.map((x) => rigaMateriale(x, m, caricaMateriale)),
         lista.length ? null : h('div', { class: 'riga' }, h('span', { class: 'secondario' }, 'Ancora niente: aggiungi una verifica corretta o gli appunti.')));
       adattaZona();
-      if (lista.some((x) => x.stato === 'in_lettura')) ripeti(vivo, () => { caricaMateriale(); caricaScheda(); }, T.lettura);
+      // Finita la lettura di una verifica, il server riscrive la scheda del prof: si chiede adesso, e poi la scheda
+      // continua a chiedere da sola finché è in aggiornamento (prima restava quella vecchia fino alla visita dopo).
+      const legge = lista.some((x) => x.stato === 'in_lettura');
+      if (leggeva && !legge) prof.carica();
+      leggeva = legge;
+      if (legge) ripeti(vivo, caricaMateriale, T.lettura);
     }
     async function caricaEventi() {
       const [r, rl] = await Promise.all([A.api.get('/server/api/eventi?da=' + L.iso()), A.api.get('/server/api/lezioni?materia_id=' + id)]);
@@ -486,53 +486,14 @@
           h('span', { class: 'esito ' + e.classe }, e.parola));
       }) : null);
     }
-    S.aggiornaPagina = () => { caricaMateriale(); caricaScheda(); caricaEventi(); caricaRipasso(); caricaSchemi(); caricaSimulate(); A.caricaMaterie().then(() => { if (vivo()) disegnaLampo(); }); };
+    S.aggiornaPagina = () => { caricaMateriale(); prof.carica(); caricaEventi(); caricaRipasso(); caricaSchemi(); caricaSimulate(); A.caricaMaterie().then(() => { if (vivo()) disegnaLampo(); }); };
     disegnaLampo();
-    await Promise.all([caricaScheda(), caricaMateriale(), caricaEventi(), caricaRipasso(), caricaSchemi(), caricaSimulate(), A.caricaMaterie().then(() => { if (vivo()) disegnaLampo(); })]);
+    await Promise.all([prof.carica(), caricaMateriale(), caricaEventi(), caricaRipasso(), caricaSchemi(), caricaSimulate(), A.caricaMaterie().then(() => { if (vivo()) disegnaLampo(); })]);
     if (!vivo()) return;
     aggiornaNuovo();
     adattaZona();
     if (A.visitaDopoDisegno) A.visitaDopoDisegno();
   };
-
-  function disegnaScheda(box, sc, m, ricarica) {
-    const testa = h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Cosa chiede il prof'),
-      h('button', { type: 'button', class: 'pulsante testo', 'data-azione': 'modifica-scheda', onclick: () => A.vai('#materia/' + m.id + '/scheda') }, 'Modifica'));
-    const parti = [testa];
-    if (!sc || sc.stato === 'vuota') {
-      parti.push(h('p', { class: 'secondario', stile: { fontSize: '15px' } }, 'Ancora vuota: la scrivo io quando aggiungi una verifica o un\'interrogazione.'));
-    } else {
-      if (sc.stato === 'in_aggiornamento') parti.push(h('div', { class: 'messaggio info' }, h('div', null, h('span', null, 'Sto aggiornando la scheda con le verifiche nuove.'))));
-      if (sc.stato === 'errore') {
-        parti.push(A.messaggio('errore', sc.errore || 'La scheda non si è aggiornata.', [h('button', { type: 'button', class: 'pulsante bianco', onclick: async () => { const r = await A.api.post('/server/api/materie/' + m.id + '/scheda/aggiorna', {}); if (!r.ok) A.avviso(r.errore); ricarica(); } }, 'Riprova')]));
-      }
-      if ((sc.argomenti || []).length) {
-        parti.push(h('div', { class: 'pillole' }, sc.argomenti.map((a) => h('span', { class: 'pillola argomento', title: a.esempio || null }, a.nome + (a.volte ? ' · ' + a.volte : '')))));
-      }
-      const tipi = (sc.tipi_domanda || []).filter((t) => t.quota > 0).sort((a, b) => b.quota - a.quota);
-      if (tipi.length) {
-        const divisa = h('div', { class: 'divisa', 'aria-hidden': 'true' }, tipi.map(() => h('span', { stile: { width: '0%' } })));
-        requestAnimationFrame(() => tipi.forEach((t, i) => { divisa.children[i].style.width = Math.round(t.quota * 100) + '%'; }));
-        parti.push(h('div', { class: 'tipi-domanda' }, divisa,
-          h('div', { class: 'legenda' }, tipi.map((t) => h('span', null, (L.NOMI_TIPI_DOMANDA[t.tipo] || t.tipo) + ' ' + Math.round(t.quota * 100) + '%')))));
-      }
-      const lista = (titolo, voci) => (voci && voci.length ? h('div', { class: 'elenco-breve' }, h('span', { class: 'etichetta' }, titolo), voci.map((v) => h('span', null, v))) : null);
-      parti.push(lista('Cosa corregge', sc.cosa_corregge), lista('Cosa premia', sc.cosa_premia));
-      if (sc.lunghezza_risposte) parti.push(h('div', { class: 'elenco-breve' }, h('span', { class: 'etichetta' }, 'Quanto scrivere'), h('span', null, sc.lunghezza_risposte)));
-    }
-    // §5.1 Il modulo delle verifiche: due parti, solo i campi pieni; una parte tutta vuota non si vede.
-    for (const [parte, titolo] of [['verifiche', 'Come fa le verifiche'], ['interrogazioni', 'Come interroga']]) {
-      const righe = sc ? L.righeModulo(sc, parte) : [];
-      if (!righe.length) continue;
-      parti.push(h('div', { class: 'parte-modulo', 'data-modulo': parte }, h('h3', { class: 'titolo-parte' }, titolo),
-        righe.map((r) => h('div', { class: 'elenco-breve', 'data-campo-modulo': r.chiave }, h('span', { class: 'etichetta' }, r.nome),
-          r.voci.map((v) => h('span', { class: r.citazioni ? 'citazione' : null }, v))))));
-    }
-    const base = sc && sc.stato !== 'vuota' ? L.basataSu(sc.basata_su) : null;
-    if (base) parti.push(h('span', { class: 'moltotenue' }, base));
-    if (sc && sc.note_mie && sc.note_mie.trim()) parti.push(h('div', { class: 'elenco-breve' }, h('span', { class: 'etichetta' }, 'Le tue note'), h('div', { class: 'note-mie' }, sc.note_mie)));
-    svuota(box, parti);
-  }
 
   /** Una riga del materiale (§4). Nella pagina di una cartella (§42.2) si dice se ce l'ha messo Lectio. */
   function rigaMateriale(x, m, ricarica) {
@@ -748,7 +709,7 @@
   // ================================================================== Aggiungi materiale (§5) e file
 
   /** I file che si possono scegliere: quelli che Lectio legge e gli zip (si aprono e si manda quello che c'è dentro). */
-  const ACCETTA_FILE = '.pdf,.docx,.odt,.rtf,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,.zip';
+  const ACCETTA_FILE = A.ACCETTA_FILE = '.pdf,.docx,.odt,.rtf,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,.zip';
 
   /** Sceglie i file dal computer. `cartellaId` = la cartella già scelta (Aggiungi aperto da una cartella, §42.6). */
   function scegliFile(m, accetta, tipo, cartellaId) {
@@ -875,6 +836,8 @@
     const sopra = S.velo[S.velo.length - 1];
     if (sopra && sopra.riceviFile) { sopra.riceviFile(file); return; }
     const v = S.rotta.vista;
+    // §46: nei dettagli di Cosa chiede il prof si trascinano le verifiche corrette.
+    if (v === 'prof' && A.materiaDi(S.rotta.id)) { A.flussoFile(file, { materia: A.materiaDi(S.rotta.id), tipo: 'verifica' }); return; }
     if ((v === 'materia' || v === 'scheda') && A.materiaDi(S.rotta.id)) { A.flussoFile(file, { materia: A.materiaDi(S.rotta.id) }); return; }
     // Nella pagina di una cartella i file vanno in quella cartella (si può cambiare nel foglio).
     if (v === 'cartella' && A.materiaDi(S.rotta.id)) { A.flussoFile(file, { materia: A.materiaDi(S.rotta.id), cartellaId: S.rotta.cartella }); return; }
@@ -932,7 +895,7 @@
           cartella.aggiorna();
         }
         function dopo() {
-          if ((S.rotta.vista === 'materia' || S.rotta.vista === 'cartella') && S.rotta.id === st.materia.id && S.aggiornaPagina) S.aggiornaPagina();
+          if (['materia', 'prof', 'cartella'].includes(S.rotta.vista) && S.rotta.id === st.materia.id && S.aggiornaPagina) S.aggiornaPagina();
           else if (S.rotta.vista !== 'materia') A.vai('#materia/' + st.materia.id);
         }
         // Riprova chiama manda() direttamente: dopo un errore di rete il pulsante grande resta spento finché la rete non torna.
@@ -1009,90 +972,6 @@
     ctl.accettaFile = true;
     ctl.riceviFile = (altri) => { if (st.invio) return; ctl.chiudi(true); A.flussoFile(altri, o); };
     return ctl;
-  };
-
-  // ================================================================== La scheda del prof, modificabile (§4)
-
-  A.pagine.scheda = async function (box, rotta, vivo) {
-    const m = A.materiaDi(rotta.id) || (await A.caricaMaterie(), A.materiaDi(rotta.id));
-    if (!vivo()) return;
-    if (!m) { A.vai('#materie'); return; }
-    const pag = h('div', { class: 'pagina ' + A.classeMateria(m.colore) }, A.segnaposto(5));
-    svuota(box, pag);
-    const r = await A.api.get('/server/api/materie/' + m.id + '/scheda');
-    if (!vivo()) return;
-    if (!r.ok) { svuota(pag, A.erroreConRiprova(r, () => A.disegna())); return; }
-    const sc = r.dati || {};
-    // Elenchi su più righe; le note sono un testo (anche vuoto: '' non ha join).
-    const area = (valore, id, righe) => h('textarea', { class: 'campo', id, rows: String(righe || 4) }, Array.isArray(valore) ? valore.join('\n') : valore || '');
-    const argomenti = area((sc.argomenti || []).map((a) => a.nome), 'sc-argomenti');
-    const corregge = area(sc.cosa_corregge, 'sc-corregge');
-    const premia = area(sc.cosa_premia, 'sc-premia');
-    const lunghezza = h('input', { class: 'campo', id: 'sc-lunghezza', value: sc.lunghezza_risposte || '', maxlength: '200' });
-    const consigli = area(sc.consigli, 'sc-consigli', 3);
-    const note = area(sc.note_mie || '', 'sc-note', 4);
-    // §5.1 Il modulo delle verifiche: un campo per voce, con gli stessi nomi della pagina della materia.
-    const testiModulo = L.campiModulo(sc);
-    const campiModulo = { verifiche: {}, interrogazioni: {} };
-    const campoModulo = (parte, c) => {
-      const id = 'sc-' + (parte === 'verifiche' ? 'v' : 'i') + '-' + c.chiave.replace(/_/g, '-');
-      const el = c.forma === 'righe'
-        ? h('textarea', { class: 'campo', id, rows: '4', maxlength: String(c.max) }, testiModulo[parte][c.chiave])
-        : area(testiModulo[parte][c.chiave], id, 3);
-      campiModulo[parte][c.chiave] = el;
-      return el;
-    };
-    const numeroModulo = (chiave, id) => {
-      const el = h('input', { class: 'campo', id, inputmode: 'decimal', autocomplete: 'off', value: testiModulo.verifiche[chiave], maxlength: '6' });
-      campiModulo.verifiche[chiave] = el;
-      return el;
-    };
-    const valoriModulo = (parte) => Object.fromEntries(Object.entries(campiModulo[parte]).map(([k, el]) => [k, el.value]));
-    const esito = h('div');
-    const salva = h('button', { type: 'button', class: 'pulsante pieno', 'data-azione': 'salva-scheda' }, 'Salva');
-    salva.addEventListener('click', async () => {
-      const corpo = L.schedaDaMandare(sc, {
-        argomenti: argomenti.value, corregge: corregge.value, premia: premia.value,
-        lunghezza: lunghezza.value, consigli: consigli.value, note: note.value,
-        verifiche: valoriModulo('verifiche'), interrogazioni: valoriModulo('interrogazioni'),
-      });
-      const problema = L.controllaScheda(corpo);
-      if (problema) { svuota(esito, A.messaggio('errore', problema)); return; }
-      svuota(esito);
-      salva.disabled = true;
-      const r2 = await A.api.put('/server/api/materie/' + m.id + '/scheda', corpo);
-      salva.disabled = false;
-      if (!r2.ok) { svuota(esito, A.messaggio('errore', r2.errore)); return; }
-      A.avviso('Scheda salvata.');
-      A.vai('#materia/' + m.id);
-    });
-    const campo = (etichetta, el) => h('label', { class: 'campo-gruppo' }, h('span', { class: 'etichetta' }, etichetta), el);
-    const campiDi = (parte, campi) => campi.map((c) => (c.chiave === 'punti'
-      ? h('div', { class: 'campo-gruppo' }, campo('Punti', campoModulo(parte, c)),
-        h('div', { class: 'campi-punti' }, campo('Punti in tutto', numeroModulo('punti_totali', 'sc-v-punti-totali')), campo('Sufficienza', numeroModulo('sufficienza', 'sc-v-sufficienza'))))
-      : campo(c.nome, campoModulo(parte, c))));
-    // Due colonne come la parte sopra: i campi a metà, il resto nella seconda.
-    const dueColonne = (pezzi) => {
-      const meta = Math.ceil(pezzi.length / 2);
-      return h('div', { class: 'griglia-materia su-fondo' }, h('div', { class: 'colonna' }, pezzi.slice(0, meta)), h('div', { class: 'colonna' }, pezzi.slice(meta)));
-    };
-    svuota(pag,
-      h('div', { class: 'testa-pagina' }, h('div', null,
-        h('button', { type: 'button', class: 'pulsante testo', stile: { paddingLeft: '0', alignSelf: 'flex-start' }, onclick: () => A.vai('#materia/' + m.id) }, icona('indietro'), m.nome),
-        h('h1', { class: 'titolo-pagina' }, 'Cosa chiede il prof'))),
-      h('div', { class: 'griglia-materia su-fondo' },
-        h('div', { class: 'colonna' }, campo('Argomenti che tornano', argomenti), campo('Cosa corregge', corregge), campo('Cosa premia', premia)),
-        h('div', { class: 'colonna' }, campo('Quanto scrivere', lunghezza), campo('Consigli', consigli), campo('Le tue note', note))),
-      h('h2', { class: 'titolo-sezione titolo-modulo', 'data-modulo-modifica': 'verifiche' }, 'Come fa le verifiche'),
-      dueColonne(campiDi('verifiche', L.CAMPI_VERIFICHE)),
-      h('h2', { class: 'titolo-sezione titolo-modulo', 'data-modulo-modifica': 'interrogazioni' }, 'Come interroga'),
-      dueColonne(campiDi('interrogazioni', L.CAMPI_INTERROGAZIONI)),
-      esito,
-      h('div', { class: 'azioni' }, salva,
-        h('button', { type: 'button', class: 'pulsante testo', onclick: async () => {
-          const r3 = await A.api.post('/server/api/materie/' + m.id + '/scheda/aggiorna', {});
-          A.avviso(r3.ok ? 'Rifaccio la scheda dalle verifiche: ci vuole un minuto.' : r3.errore);
-        } }, 'Rifalla dalle verifiche')));
   };
 
   // ================================================================== Lezioni (§10)
@@ -1494,7 +1373,7 @@
           // Senza niente da spuntare non c'è un "0 di 3 previste" da mostrare.
           gruppi.length ? h('div', { class: 'anello' }, svg, h('div', { class: 'numero' }, (d.previste_uscite || 0) + ' di ' + (d.totale_vere || 0), h('span', null, soloArgomenti ? 'argomenti previsti' : 'domande previste'))) : null,
           h('p', { class: 'forte' }, 'Ho aggiornato la scheda del prof.'),
-          h('button', { type: 'button', class: 'pulsante tenue', onclick: () => { A.vai('#materia/' + m.id); setTimeout(() => { const mm = A.materiaDi(m.id); if (mm) A.apriAggiungi(mm, { tipo: 'verifica' }); }, 120); } }, 'Carica la verifica corretta')));
+          h('button', { type: 'button', class: 'pulsante tenue', onclick: () => { A.vai('#materia/' + m.id + '/prof'); setTimeout(() => { const mm = A.materiaDi(m.id); if (mm) A.apriAggiungi(mm, { tipo: 'verifica' }); }, 120); } }, 'Carica la verifica corretta')));
     }
     svuota(pag,
       h('div', { class: 'testa-pagina' }, h('div', null, h('h1', { class: 'titolo-pagina' }, 'Com\'è andata ' + cosa + ' di ' + m.nome + '?'), h('span', { class: 'sottotitolo' }, L.dataLunga(ev.data)))),

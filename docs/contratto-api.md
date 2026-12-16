@@ -340,7 +340,7 @@ simulate restano su Medium. OCR `mistral-ocr-3`
  "modalita_prova": false}
 ```
 `prossima` = l'evento futuro (o di oggi) più vicino; `riprendi` = l'ultima lezione ascoltata non finita;
-`da_raccontare` = eventi passati (fino a 30 giorni) senza esito con una lezione; `piu_avanti` = i 4 eventi
+`da_raccontare` = eventi passati senza esito (vedi sotto); `piu_avanti` = i 4 eventi
 seguenti; `avviso` = spesa ≥ 80% del tetto.
 
 Dal server 1.4.5 (richieste di Andrea del 23/11/2026):
@@ -350,7 +350,8 @@ Dal server 1.4.5 (richieste di Andrea del 23/11/2026):
   lista di `GET /api/schemi`. Le app lo mostrano prima della lezione; senza schema e senza lezione propongono
   **Prepara lo schema**.
 - `da_raccontare`: eventi già fatti, senza esito e non nascosti (`POST /api/eventi/{id}/nascondi-racconto`), per cui
-  Lectio ha preparato qualcosa: una lezione pronta, uno schema pronto o una verifica simulata.
+  Lectio ha preparato qualcosa: una lezione pronta, uno schema pronto o una verifica simulata (fino a 30 giorni dopo).
+  Dal server 1.6.5 ci sono anche quelli senza niente di preparato, per 7 giorni: si raccontano le domande uscite.
 - `lampo` conta solo le carte per le verifiche in arrivo (sezione 20).
 
 ## 11. Novità (per le notifiche)

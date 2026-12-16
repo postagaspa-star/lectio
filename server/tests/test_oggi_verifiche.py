@@ -46,7 +46,7 @@ def test_le_verifiche_di_oggi_sono_fatte_dalle_13_e_il_racconto_si_chiude(client
     assert r.status_code == 200 and r.json() == {"ok": True}
     assert oggi(client, auth)["da_raccontare"] == []
     orologio.avanza(days=1)
-    assert oggi(client, auth)["da_raccontare"] == []
+    assert [x["evento"]["id"] for x in oggi(client, auth)["da_raccontare"]] == [domani["id"]]  # fatta anche quella dopo
     assert next(e for e in client.get("/api/eventi", headers=auth).json() if e["id"] == di_oggi["id"])["esito"] is None
     assert client.post("/api/eventi/9999/nascondi-racconto", headers=auth).status_code == 404
 
@@ -181,3 +181,21 @@ def test_com_e_andata_con_la_lezione_e_la_simulata(client, auth, servizi):
     # Una domanda con un argomento che c'è già (la 1 della vecchia) non ha una sua chiave da spuntare.
     r = client.post(f"/api/eventi/{e['id']}/esito", headers=auth, json={"voci_uscite": [f"simulata:{vecchia}:1"]})
     assert r.status_code == 422
+
+
+def test_si_racconta_anche_una_verifica_senza_niente_di_preparato_ma_solo_per_una_settimana(client, auth, servizi, orologio):
+    """16/12/2026: la verifica di fisica, scritta nel calendario ma senza schema né lezione, non compariva mai."""
+    m = crea_materia(client, auth, "Fisica", "Bianchi", colore="blu")
+    e = evento(client, auth, m["id"], "2026-10-27")
+    assert oggi(client, auth)["da_raccontare"] == []  # alle 10: ancora da fare
+    orologio.avanza(hours=3)
+    assert [x["evento"]["id"] for x in oggi(client, auth)["da_raccontare"]] == [e["id"]]
+    # Da spuntare non c'è niente, ma le domande uscite si raccontano e arrivano alla scheda del prof.
+    assert client.get(f"/api/eventi/{e['id']}/previste", headers=auth).json()["gruppi"] == []
+    orologio.avanza(days=7)
+    assert [x["evento"]["id"] for x in oggi(client, auth)["da_raccontare"]] == [e["id"]]
+    orologio.avanza(days=1)
+    assert oggi(client, auth)["da_raccontare"] == []
+    r = client.post(f"/api/eventi/{e['id']}/esito", json={"altre_domande": "La legge oraria del moto"}, headers=auth)
+    assert r.status_code == 200
+    assert client.get(f"/api/materie/{m['id']}/scheda", headers=auth).json()["stato"] == "in_aggiornamento"

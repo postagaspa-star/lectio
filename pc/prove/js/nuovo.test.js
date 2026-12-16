@@ -38,17 +38,18 @@ const frase = (p, scelta) => riga(p, scelta).querySelector('.f').textContent;
 
 // --- Ordine delle sezioni (§43.1) ----------------------------------------------------------------------
 
-test('materia: prima Cosa chiede il prof | Prossime e Da ripassare, poi il binario, poi Materiale | Trascina qui', opz, async () => {
+test('materia: Cosa chiede il prof piccola, poi Prossime | Da ripassare, il binario, Materiale | Trascina qui', opz, async () => {
   const p = await apriMateria(1);
   const pag = p.q('.pagina-materia');
   const figli = Array.from(pag.children);
-  assert.deepEqual(figli.map((x) => x.getAttribute('data-fila') || x.getAttribute('data-sezione') || x.className), ['prof', 'binario', 'materiale', 'fondo-fisso']);
-  // Prima fila: a sinistra la scheda del prof, a destra Prossime e sotto Da ripassare.
-  const prof = figli[0];
-  assert.ok(prof.classList.contains('griglia-materia'));
-  assert.ok(prof.children[0].matches('[data-visita="scheda-prof"]'));
-  assert.deepEqual(Array.from(prof.children[1].children).map((x) => x.getAttribute('data-sezione')), ['prossime', 'ripasso']);
-  assert.match(prof.children[1].textContent, /^Prossime[\s\S]*Da ripassare/);
+  assert.deepEqual(figli.map((x) => x.getAttribute('data-visita') || x.getAttribute('data-fila') || x.getAttribute('data-sezione') || x.className), ['scheda-prof', 'date', 'binario', 'materiale', 'fondo-fisso']);
+  // §46: la scheda del prof è un pulsante solo, senza elenchi dentro.
+  assert.equal(figli[0].children.length, 1);
+  assert.ok(figli[0].children[0].matches('button[data-azione="apri-prof"]'));
+  const date = figli.splice(0, 2)[1];
+  assert.ok(date.classList.contains('griglia-materia'));
+  assert.deepEqual(Array.from(date.children).map((x) => x.getAttribute('data-sezione')), ['prossime', 'ripasso']);
+  figli.unshift(null);
   // Seconda: il binario a tutta larghezza, con il suo elenco.
   assert.ok(figli[1].querySelector('.binario [data-segmento="lezioni"]'));
   assert.ok(figli[1].querySelector('[data-elenco="lezioni"]'));

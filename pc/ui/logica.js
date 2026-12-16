@@ -1096,16 +1096,62 @@
     return parti.join(' · ');
   }
 
-  /** "Basata su 4 verifiche e 1 interrogazione". */
+  /** "Basata su 4 verifiche, 1 interrogazione e 2 racconti" (i racconti sono i "Com'è andata" salvati). */
   function basataSu(b) {
     if (!b) return '';
-    const v = b.verifiche || 0;
-    const i = b.interrogazioni || 0;
-    if (!v && !i) return '';
     const parti = [];
-    if (v) parti.push(plurale(v, 'verifica', 'verifiche'));
-    if (i) parti.push(plurale(i, 'interrogazione', 'interrogazioni'));
-    return 'Basata su ' + parti.join(' e ');
+    if (b.verifiche) parti.push(plurale(b.verifiche, 'verifica', 'verifiche'));
+    if (b.interrogazioni) parti.push(plurale(b.interrogazioni, 'interrogazione', 'interrogazioni'));
+    if (b.esiti) parti.push(plurale(b.esiti, 'racconto', 'racconti'));
+    if (!parti.length) return '';
+    return 'Basata su ' + (parti.length > 1 ? parti.slice(0, -1).join(', ') + ' e ' + parti[parti.length - 1] : parti[0]);
+  }
+
+  // ------------------------------------------------------------------ §46 Cosa chiede il prof: scheda piccola e dettagli
+
+  /** "aggiornata oggi alle 17:05", "aggiornata ieri", "aggiornata l'8 dicembre"; '' se non si sa. */
+  function aggiornataIl(testo, oggi) {
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(String(testo || ''));
+    if (!m) return '';
+    const g = giorniFra(m[1], oggi || iso());
+    if (g === 0) return 'aggiornata oggi alle ' + m[2];
+    if (g === 1) return 'aggiornata ieri';
+    const giorno = data(m[1]).getDate();
+    return 'aggiornata ' + (giorno === 8 || giorno === 11 ? 'l\'' : 'il ') + dataBreve(m[1]);
+  }
+
+  /** I tipi di domanda dal più usato: [{ tipo, nome, percentuale }]. */
+  function tipiInOrdine(sc) {
+    return ((sc && sc.tipi_domanda) || []).filter((t) => t.quota > 0).sort((a, b) => b.quota - a.quota)
+      .map((t) => ({ tipo: t.tipo, nome: NOMI_TIPI_DOMANDA[t.tipo] || t.tipo, percentuale: Math.round(t.quota * 100) }));
+  }
+
+  /** La riga della scheda piccola: "Aperte 60%, definizioni 25% · 3 argomenti · 90 punti". */
+  function sintesiScheda(sc) {
+    const parti = [];
+    const tipi = tipiInOrdine(sc).filter((t) => t.tipo !== 'altro').slice(0, 2);
+    if (tipi.length) parti.push(tipi.map((t, i) => (i ? t.nome.toLowerCase() : t.nome) + ' ' + t.percentuale + '%').join(', '));
+    const n = ((sc && sc.argomenti) || []).length;
+    if (n) parti.push(plurale(n, 'argomento', 'argomenti'));
+    const punti = modulo(sc).verifiche.punti_totali;
+    if (punti != null) parti.push(voto(punti) + ' punti');
+    return parti.join(' · ');
+  }
+
+  /** L'esempio di un argomento da mostrare: '' se ripete solo il nome (succede con gli argomenti raccontati). */
+  function esempioArgomento(a) {
+    const t = String((a && a.esempio) || '').trim().replace(/^argomento:\s*/i, '');
+    const piatto = (x) => String(x || '').toLowerCase().replace(/[\s.]+/g, ' ').trim();
+    if (!t || piatto(t) === piatto(a.nome)) return '';
+    return t.length >= 200 && !/[.?!…]$/.test(t) ? t + '…' : t;
+  }
+
+  /** C'è qualcosa da mostrare nei dettagli? (una scheda "vuota" può avere le note o il modulo scritti a mano) */
+  function schedaPiena(sc) {
+    if (!sc) return false;
+    return !!((sc.argomenti || []).length || (sc.tipi_domanda || []).length || (sc.cosa_corregge || []).length || (sc.cosa_premia || []).length
+      || (sc.consigli || []).length || sc.lunghezza_risposte || String(sc.note_mie || '').trim()
+      || righeModulo(sc, 'verifiche').length || righeModulo(sc, 'interrogazioni').length);
   }
 
   /** La rotta della pagina dal frammento: #oggi, #materia/3, #materia/3/scheda, #lettore/12, #racconta/4… */
@@ -1116,6 +1162,8 @@
       case 'materie': return { vista: 'materie' };
       case 'materia':
         if (id(parti[1]) == null) return { vista: 'materie' };
+        // §46: i dettagli di Cosa chiede il prof (#materia/1/prof) e da lì la Modifica (#materia/1/scheda).
+        if (parti[2] === 'prof') return { vista: 'prof', id: id(parti[1]) };
         if (parti[2] === 'scheda') return { vista: 'scheda', id: id(parti[1]) };
         // §42.2: la pagina di una cartella sta dentro la sua materia (#materia/1/cartella/3).
         if (parti[2] === 'cartella' && id(parti[3]) != null) return { vista: 'cartella', id: id(parti[1]), cartella: id(parti[3]) };
@@ -2149,6 +2197,7 @@
     CAMPI_VERIFICHE, CAMPI_INTERROGAZIONI, LIMITI_MODULO, TESTO_MODULO, numeroScritto, modulo, frasePuntiModulo, righeModulo, campiModulo, braniDaMostrare,
     creaSequenza, voceDi, statoVoci, sceltaVoce, etichettaPrepara, prontaIn,
     estensione, controllaFile, eImmagine, righe, testoInterrogazione, codiceValido, prof, plurale, sottoMateria, basataSu, leggiRotta,
+    aggiornataIl, tipiInOrdine, sintesiScheda, esempioArgomento, schedaPiena,
     FORME_SCHEMA, LIVELLI_SCHEMA, SPUNTI_SCHEMA, TIPI_BLOCCO, BLOCCHI_CHIARIBILI, pezziGrassetto, senzaGrassetto, blocchiNoti, passaggioDelBlocco, fontiDelBlocco, segnoFonti, segniDeiBlocchi, testaOpera,
     minutiLettura, nomeForma, nomeLivello, riassuntoSchema, percentualeLavoro, statoRigaSchema, mancanzeSchema, avvisiSchema, nomeFilePdf,
     SPUNTI_CHIARIMENTO, MASSIMO_DOMANDA, CONTATORE_DOMANDA_DA, costoChiarimento, etichettaMinuto,

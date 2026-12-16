@@ -833,8 +833,8 @@ test('testo da leggere: una volta sola per le domande di fila con lo stesso bran
   assert.deepEqual(L.braniDaMostrare(undefined), []);
 });
 
-test('pagina della materia: sotto la scheda "Come fa le verifiche" e "Come interroga", solo i campi pieni', opz, async () => {
-  const p = await apri('#materia/1');
+test('dettagli di Cosa chiede il prof: "Come fa le verifiche" e "Come interroga", solo i campi pieni', opz, async () => {
+  const p = await apri('#materia/1/prof');
   await p.aspetta(() => p.q('[data-modulo="verifiche"]'));
   const v = p.q('[data-modulo="verifiche"]');
   assert.match(v.textContent, /Come fa le verifiche/);
@@ -845,7 +845,7 @@ test('pagina della materia: sotto la scheda "Come fa le verifiche" e "Come inter
   assert.match(i.textContent, /Come interroga/);
   assert.match(i.querySelector('[data-campo-modulo="esempi"]').textContent, /«Perché Tiberio si ritirò a Capri\?»/);
   // Materia 2: solo verifiche, la parte delle interrogazioni non si vede; e i campi vuoti non ci sono.
-  p.A.vai('#materia/2');
+  p.A.vai('#materia/2/prof');
   await p.aspetta(() => p.q('[data-modulo="verifiche"]') && /Dieci domande brevi/.test(p.q('[data-modulo="verifiche"]').textContent));
   assert.equal(p.q('[data-modulo="interrogazioni"]'), null);
   assert.equal(p.q('[data-campo-modulo="difficolta"]'), null);

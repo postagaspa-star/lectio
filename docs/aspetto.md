@@ -168,7 +168,8 @@ conferma che dice cosa sparisce ("verifiche, appunti, lezioni e audio di Storia"
 **Materia** (prototipo `Materia.dc.html`):
 - Testata con fondo tenue della materia: nome (30/800, testo scuro della materia), "Prof. Rossi", tre numeri
   piccoli: verifiche lette, lezioni, centratura.
-- **Cosa chiede il prof** (la scheda): argomenti che tornano come pillole con il conteggio ("Cause e
+- **Cosa chiede il prof** (sul computer dalla 1.6.0 è una scheda piccola che apre i dettagli: §46; qui com'è sul
+  telefono): argomenti che tornano come pillole con il conteggio ("Cause e
   conseguenze · 4"); tipo di domande come barra divisa con legenda (aperte 60%, definizioni 25%, date 15%);
   "Cosa corregge" e "Cosa premia" come elenchi brevi; "Basata su 4 verifiche e 1 interrogazione" in
   secondario; **Le tue note** (testo di Andrea, se c'è). Pulsante testo **Modifica** → pagina con i campi
@@ -1079,6 +1080,9 @@ I punti possono avere il mezzo punto: "1,5 su 3", "10,5 punti su 15"; "1 punto" 
 una domanda `formule`, tre `conti`, una tabella, un grafico a linee e uno a punti.
 
 ### 36.6 Il modulo delle verifiche e il testo da leggere (PC 1.5.0, contratto 5.1 e 21.2, richiesta di Andrea del 24/11)
+**Dal PC 1.6.0 il modulo si vede nei dettagli di Cosa chiede il prof e si corregge nella Modifica: vale la §46.** Restano
+i nomi dei campi, i limiti e gli errori scritti qui.
+
 Lectio, quando legge una verifica o un'interrogazione, compila un secondo modulo che serve solo a fare verifiche di
 prova e interrogazioni uguali a quelle del prof. Andrea lo vuole anche modificabile a mano.
 
@@ -1448,7 +1452,8 @@ posto poco intuitivo. Il pulsante in basso deve far scegliere prima tra tutto qu
 
 - **Telefono**, dall'alto: testata, Cosa chiede il prof, Prossime, Da ripassare, binario **Lezioni · Schemi ·
   Simulate** con il suo elenco, **Materiale** (cartelle, Nuova cartella, file: §42.1) in fondo.
-- **PC**: prima fila a due colonne: a sinistra **Cosa chiede il prof**, a destra **Prossime** e sotto **Da ripassare**.
+- **PC** (dalla 1.6.0, §46): in alto a tutta larghezza la scheda piccola **Cosa chiede il prof**, poi una fila a due
+  colonne con **Prossime** e **Da ripassare** (prima la scheda del prof era grande e stava a sinistra di tutte e due).
   Seconda fila a tutta larghezza: il binario con il suo elenco. Terza fila a due colonne: a sinistra **Materiale**
   (titolo, **Aggiungi**, la scheda con cartelle e file), a destra la zona **Trascina qui i file** (alta quanto serve,
   non più dell'elenco). Sotto i 900 px di larghezza tutto in una colonna, nello stesso ordine del telefono.
@@ -1776,3 +1781,57 @@ dal 27 a.C. al 68, due periodi, una nota). Visita guidata, giro 3 delle novità:
 ("Le date su una linea del tempo, oppure i concetti con cerchi e frecce.") e "Mettiti alla prova" sulla mappa ("Un
 clic su un cerchio e leggi la spiegazione. Da qui nascondi dei pezzi e provi a ricordarli."). Chi aveva già visto le
 novità vede solo i giri che non ha visto.
+
+## 46. Cosa chiede il prof: scheda piccola, dettagli, Modifica (PC 1.6.0)
+
+Richiesta di Andrea (16/12): la scheda nella materia era lunga e disordinata, non si capiva se si era aggiornata, e
+mancava un pulsante apposta per caricare le verifiche corrette.
+
+### 46.1 Principi (dalla ricerca)
+
+1. **Prima l'essenziale, il resto dietro un clic** (NN/g, rivelazione progressiva): nella materia una riga, tutto il
+   resto nei dettagli. Due livelli da leggere, non tre.
+2. **La scheda piccola è una porta, non un riassunto lungo** (NN/g, schede): si clicca tutta, niente pulsanti dentro.
+3. **Nome a sinistra, valore a destra** (PatternFly, scheda dei dettagli): si scorre con gli occhi la colonna dei nomi.
+4. **Leggere e correggere sono due pagine** (Identomat, Primer): i dettagli sono di sola lettura, la Modifica ha Salva e
+   Annulla sempre in vista, e chiede prima di perdere quello che si è scritto.
+5. **Si vede da dove viene** (Identomat): i file letti e le verifiche raccontate stanno nella pagina, e la testata dice
+   quando la scheda si è aggiornata.
+
+### 46.2 Nella materia
+
+Un pulsante a tutta larghezza (scheda bianca, raggio 22, padding 14/18): piastrella 44 con l'icona `verifica` nel colore
+della materia; "Cosa chiede il prof" 17/800; sotto la riga con l'essenziale: i due tipi di domanda più usati (mai
+"Altro"), quanti argomenti, i punti in tutto ("Aperte 60%, definizioni 25% · 3 argomenti · 90 punti"). A destra quando si
+è aggiornata ("Aggiornata oggi alle 17:05", "Aggiornata ieri", "Aggiornata il 24 novembre"), oppure "La sto aggiornando"
+(accento) o "Non si è aggiornata" (errore), e la freccia. Vuota: "Ancora vuota". Sotto i 900 px la data sparisce, i due
+stati no.
+
+**Si aggiorna da sola**: finita la lettura di un file si richiede la scheda, e finché è `in_aggiornamento` si richiede
+ogni 5 secondi (prima la pagina smetteva appena il file era letto, e mostrava la scheda vecchia).
+
+### 46.3 I dettagli (`#materia/{id}/prof`)
+
+Testata nel colore della materia: Indietro, a destra **Modifica** (bianco) e **Carica verifica** (pieno); titolo "Cosa
+chiede il prof"; sotto "Storia · Basata su 2 verifiche, 1 interrogazione e 2 racconti · aggiornata il 24 ottobre" (i
+racconti sono i "Com'è andata" salvati). Sotto la testata, se serve, una riga: "Sto leggendo la verifica nuova.", "Sto
+aggiornando la scheda.", o l'errore con Riprova. Finito, l'avviso "Scheda aggiornata.".
+
+Due colonne (1,75 a 1; una sola sotto i 900 px):
+- a sinistra **Come fa le verifiche** e **Come interroga**: nome del campo in 148 px, valore accanto, una riga sottile tra
+  un campo e l'altro (sotto i 760 px il nome sta sopra). Più voci = elenco con il punto nel colore della materia (senza
+  punto se la riga comincia già con "1)"); le consegne e le domande del prof in corsivo con la riga a sinistra; i punti in
+  tutto e la sufficienza in 18/800;
+- a destra **Domande** (barra divisa e legenda in colonna), **Argomenti** (con "3 volte" se tornano; un clic apre la
+  domanda d'esempio, che non c'è quando ripete solo il nome), **Come rispondere** (Quanto scrivere, Cosa corregge, Cosa
+  premia, Consigli), **Le tue note**, **Da dove viene** (verifiche e interrogazioni lette, che si aprono, e quelle
+  raccontate). Argomenti e fonti: i primi sei, poi "Vedi tutti (11)".
+
+Solo le parti piene. Senza modulo gli Argomenti vanno a sinistra. **Carica verifica** apre subito la scelta del file (anche
+foto) e il foglio di sempre con Verifica già scelta; si può anche trascinare il file nella pagina.
+
+### 46.4 La Modifica (`#materia/{id}/scheda`)
+
+Tre schede: **In generale**, **Come fa le verifiche**, **Come interroga**; ogni casella è alta quanto il suo testo. In alto
+Indietro e "Rifalla dalle verifiche"; in basso, sempre in vista, gli errori, **Annulla** e **Salva** (torna ai dettagli).
+Uscire con qualcosa di scritto chiede "Lasciare le modifiche?" (Lascia / Continua).

@@ -990,7 +990,7 @@
         const x = tutti.filter((y) => y.stato === 'pronto').sort((a, b) => b.id - a.id)[0] || tutti.sort((a, b) => b.id - a.id)[0];
         return x ? schemaInLista(x) : null;
       };
-      // Come il server 1.4.5: "Dopo la verifica" quando Lectio ha preparato qualcosa e la scheda non è stata chiusa.
+      // Come il server 1.6.5: "Dopo la verifica" per una settimana, e fino a 30 giorni se Lectio aveva preparato qualcosa.
       const preparato = (e) => !!e.lezione_id || s.schemi.some((x) => x.evento_id === e.id && x.stato === 'pronto')
         || s.simulate.some((x) => x.evento_id === e.id && ['pronta', 'in_corso', 'in_correzione', 'corretta'].includes(x.stato));
       const ascoltate = s.lezioni.filter((l) => l.stato === 'pronta' && l.ascolto && l.ascolto.posizione_s > 0 && !l.ascolto.finita)
@@ -999,7 +999,7 @@
         oggi: s.oggi,
         prossima: p ? { evento: copia(p), materia: breve(materia(p.materia_id)), lezione: lezioneDi(p), schema: schemaDi(p), tra_giorni: tra(p.data) } : null,
         riprendi: ascoltate[0] ? listaLezione(ascoltate[0]) : null,
-        da_raccontare: s.eventi.filter((e) => tra(e.data) < 0 && tra(e.data) >= -30 && !e.esito && !e._nascosto && preparato(e)).map((e) => ({ evento: copia(e), materia: breve(materia(e.materia_id)) })),
+        da_raccontare: s.eventi.filter((e) => tra(e.data) < 0 && tra(e.data) >= -30 && !e.esito && !e._nascosto && (tra(e.data) >= -7 || preparato(e))).map((e) => ({ evento: copia(e), materia: breve(materia(e.materia_id)) })),
         piu_avanti: futuri.slice(1, 5).map((e) => ({ evento: copia(e), materia: breve(materia(e.materia_id)), tra_giorni: tra(e.data) })),
         spesa: Object.assign(spesa(), { avviso: s.spesa.speso_eur >= 0.8 * s.spesa.tetto_eur }),
         lampo: { da_fare: s.lampo.filter((c) => c.per_verifica).length, minuti: Math.ceil(s.lampo.filter((c) => c.per_verifica).length * 20 / 60) },

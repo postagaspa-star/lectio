@@ -432,15 +432,71 @@ textarea.campo { height: auto; min-height: 104px; padding: 12px 14px; line-heigh
 .tipi-domanda .divisa span:nth-child(3) { opacity: .32; }
 .tipi-domanda .divisa span:nth-child(n+4) { opacity: .18; }
 .tipi-domanda .legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; font-weight: 600; color: var(--tenue); }
-.elenco-breve { display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.45; }
 .note-mie { background: var(--fondo); border-radius: 16px; padding: 12px 14px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
-/* §5.1 Il modulo delle verifiche nella scheda del prof: due parti sotto la scheda, divise da una riga. */
-.parte-modulo { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--riga); }
-.titolo-parte { font-size: 16px; font-weight: 800; }
-.elenco-breve .citazione { font-style: italic; overflow-wrap: anywhere; }
-.titolo-modulo { margin-top: 10px; }
 .campi-punti { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.colonna-destra { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+/* §46 Cosa chiede il prof: la scheda piccola nella materia, i dettagli, la Modifica. */
+.prof-apri { flex-direction: row; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; border: none; text-align: left; color: inherit; cursor: pointer; transition: box-shadow .15s; }
+.prof-apri:hover { box-shadow: var(--ombra-rilievo); }
+.prof-apri:hover .prof-nome { color: var(--m-testo); }
+.prof-apri .testi { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.prof-icona { width: 44px; height: 44px; border-radius: 14px; background: var(--m-tenue); color: var(--m-testo); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.prof-icona svg { width: 22px; height: 22px; }
+.prof-nome { font-size: 17px; font-weight: 800; }
+.prof-stato { font-size: 14px; font-weight: 600; color: var(--tenue); flex-shrink: 0; }
+.prof-stato.lavora { color: var(--acc-tenue-testo); }
+.prof-stato.err { color: var(--err-testo); }
+.prof-apri .freccia-riga { color: var(--tenue); width: 20px; height: 20px; flex-shrink: 0; }
+
+.pulsante.prof-comando { height: 44px; padding: 0 16px; border-radius: 14px; font-size: 15px; box-shadow: none; }
+.pulsante.prof-comando svg { width: 18px; height: 18px; }
+.prof-avviso { display: flex; flex-direction: column; gap: 10px; }
+.prof-avviso:empty { display: none; }
+.prof-corpo { display: flex; flex-direction: column; gap: 20px; }
+.prof-corpo p, .prof-lista { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.prof-griglia { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.prof-voci { margin: 0; display: flex; flex-direction: column; }
+.prof-voci > div { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--riga); }
+.prof-voci > div:first-child { border-top: none; padding-top: 2px; }
+.prof-voci > div:last-child { padding-bottom: 2px; }
+.prof-voci dt { line-height: 22px; overflow-wrap: anywhere; }
+.prof-voci dd { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.prof-lista { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.prof-lista li { position: relative; padding-left: 16px; }
+.prof-lista li::before { content: ''; position: absolute; left: 2px; top: 9px; width: 5px; height: 5px; border-radius: 999px; background: var(--m-pieno); }
+.prof-lista li.numerata { padding-left: 0; }
+.prof-lista li.numerata::before { display: none; }
+.prof-corpo .citazione { font-style: italic; padding: 2px 0 2px 12px; border-left: 3px solid var(--m-tenue); }
+.prof-corpo .prof-numeri { font-size: 18px; font-weight: 800; line-height: 1.3; }
+.prof-tipi { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.prof-tipi li { display: flex; align-items: center; gap: 10px; }
+.prof-tipi li span { flex: 1 1 auto; min-width: 0; }
+.prof-tipi li b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.prof-tipi li i { width: 10px; height: 10px; border-radius: 999px; background: var(--m-pieno); flex-shrink: 0; }
+.prof-tipi li:nth-child(2) i { opacity: .6; }
+.prof-tipi li:nth-child(3) i { opacity: .32; }
+.prof-tipi li:nth-child(n+4) i { opacity: .18; }
+.prof-argomenti, .prof-fonti { display: flex; flex-direction: column; }
+.prof-argomento { border-top: 1px solid var(--riga); }
+.prof-argomento:first-child { border-top: none; }
+.prof-argomento .capo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 0; border: none; background: none; color: inherit; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.prof-argomento button.capo:hover .n { color: var(--m-testo); }
+.prof-argomento .n { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.prof-argomento .v { font-size: 13px; font-weight: 600; color: var(--tenue); flex-shrink: 0; }
+.prof-argomento .capo svg { width: 18px; height: 18px; color: var(--tenue); flex-shrink: 0; transition: transform .2s; }
+.prof-argomento .capo[aria-expanded="true"] svg { transform: rotate(180deg); }
+.prof-argomento .citazione { font-size: 14px; margin-bottom: 12px; }
+.prof-tutti { align-self: flex-start; margin-left: -10px; }
+.prof-gruppo { display: flex; flex-direction: column; gap: 6px; }
+
+.prof-testa { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.prof-testa > div { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; min-width: 0; }
+.prof-modifica .scheda { gap: 16px; }
+.prof-modifica textarea.campo { field-sizing: content; max-height: 420px; }
+.prof-piede { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; padding: 14px 0 16px; margin-bottom: -30px; background: linear-gradient(to top, var(--fondo) 78%, transparent); }
+.prof-piede .prof-esito { flex: 1 1 260px; }
+.prof-piede .azioni { flex-wrap: nowrap; }
+.prof-piede .pulsante.grigio { height: 52px; border-radius: 16px; }
 /* La zona Trascina qui comincia all'altezza della scheda del Materiale (sotto il titolo e Aggiungi), alta quanto serve. */
 .colonna-zona { padding-top: 50px; min-width: 0; }
 .zona-trascina.bassa { padding: 14px 16px; gap: 8px; }
@@ -1560,6 +1616,12 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 @media (max-width: 899px) {
   .griglia-materia { grid-template-columns: minmax(0, 1fr); }
   .colonna-zona { padding-top: 0; }
+  .prof-griglia { grid-template-columns: minmax(0, 1fr); }
+  .prof-apri .prof-stato { display: none; }
+  .prof-apri .prof-stato.lavora, .prof-apri .prof-stato.err { display: inline; }
+}
+@media (max-width: 760px) {
+  .prof-voci > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 }
 @media (max-width: 980px) {
   .griglia-oggi { grid-template-columns: minmax(0, 1fr); }

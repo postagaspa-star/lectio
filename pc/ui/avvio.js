@@ -181,11 +181,11 @@
       case 'materie': await vai('#materie', '.scheda-materia'); break;
       case 'materia':
         await A.ascolta(12, { posizione: 462 });
-        await vai('#materia/1', '.scheda-prof .pillola');
+        await vai('#materia/1', '[data-azione="apri-prof"]');
         break;
       case 'aggiungi': await vai('#materia/1', '[data-visita="aggiungi"]'); A.apriAggiungi(A.materiaDi(1)); break;
-      // §5.1 Il modulo delle verifiche: nella pagina della materia e nella Modifica della scheda.
-      case 'scheda-modulo': await vai('#materia/1', '[data-modulo="verifiche"]'); document.querySelector('[data-modulo="verifiche"]').scrollIntoView(); break;
+      // §46 Cosa chiede il prof: i dettagli e la Modifica.
+      case 'prof': await vai('#materia/1/prof', '[data-modulo="verifiche"]'); break;
       case 'scheda-modifica': await vai('#materia/1/scheda', '#sc-v-struttura'); document.querySelector('[data-modulo-modifica="verifiche"]').scrollIntoView(); break;
       case 'nuova-materia': {
         await vai('#materie', '.scheda-materia');
