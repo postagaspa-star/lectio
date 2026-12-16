@@ -131,6 +131,16 @@ def jpeg_di_prova() -> bytes:
     return buf.getvalue()
 
 
+def file_commons(titolo: str, descrizione: str = "", mime: str = "image/svg+xml", licenza: str = "CC BY-SA 4.0", larghezza: int = 700,
+                 categorie: str = "") -> dict:
+    """Un file come lo racconta l'API di Commons."""
+    nome = re.sub(r"\W+", "-", titolo)
+    return {"title": f"File:{titolo}", "imageinfo": [{
+        "mime": mime, "width": larghezza, "thumburl": f"https://thumb.wikimedia.org/foto/{nome}.png", "url": f"https://upload.wikimedia.org/foto/{nome}",
+        "extmetadata": {"LicenseShortName": {"value": licenza}, "Artist": {"value": "Cartografo"},
+                        "ImageDescription": {"value": f"<p>{descrizione}</p>"}, "Categories": {"value": categorie}}}]}
+
+
 class ServerFinto:
     def __init__(self):
         self.chiamate: list[tuple[str, dict | str]] = []
@@ -163,6 +173,15 @@ class ServerFinto:
         self.foto_buona = True
         self.cosa_si_vede = "il soggetto"  # 1.6.4: quello che il controllo dice di vedere
         self.piano_senza_foto = False
+        # Le cartine (1.7.0): che cosa sceglie il modello, i file che Wikimedia ha, e quale va bene tra quelle guardate.
+        self.cartine: list[dict] = []
+        self.file_cartine: list[dict] | None = None  # None = nessuna cartina da nessuna parte
+        self.cartina_buona: int | None = 1
+        self.periodo = None
+        self.richieste_cartine: list[str] = []  # i messaggi sulle cartine arrivati al modello
+        self.wiki: list[dict] = []  # i parametri delle richieste a Wikipedia e Commons
+        self.wiki_guasti: list = []  # un codice HTTP oppure "occupato" (errore con il codice 200), uno per richiesta
+        self.piano_modifica: dict | None = None  # la risposta del piano della modifica (None = riscrivi la parte 1)
         self.chiarimento = None
         self.simulata = None
         self.correzione = None  # la risposta del modello che corregge la verifica di prova (None = metà dei punti)
@@ -201,6 +220,18 @@ class ServerFinto:
             return httpx.Response(200, json={"data": [{"index": i, "embedding": vettore_di(t)} for i, t in enumerate(dati["input"])],
                                              "usage": {"prompt_tokens": sum(len(t) // 4 for t in dati["input"])}})
         if percorso == "/w/api.php":
+            p = dict(richiesta.url.params)
+            self.wiki.append({**p, "ospite": ospite})
+            if self.wiki_guasti:
+                g = self.wiki_guasti.pop(0)
+                if g == "occupato":
+                    return httpx.Response(200, json={"error": {"code": "cirrussearch-too-busy-error", "info": "occupata"}})
+                return httpx.Response(g, headers={"retry-after": "1"})
+            if "filetype:bitmap" not in p.get("gsrsearch", ""):  # una richiesta per le cartine
+                if p.get("gsrnamespace") == "14":
+                    return httpx.Response(200, json={"query": {"pages": {"1": {"index": 1, "title": "Category:Maps of the Roman Empire"}}}})
+                return httpx.Response(200, json={"query": {"pages": {
+                    str(i): file_commons(**x) for i, x in enumerate(self.file_cartine or [], start=1)}}})
             pagine = {str(i): {"index": i, "title": f"File:Foto {i}.jpg", "imageinfo": [{
                 "mime": "image/jpeg", "width": 1200, "thumburl": f"https://upload.wikimedia.org/foto/{i}.jpg",
                 "url": f"https://upload.wikimedia.org/foto/{i}.jpg",
@@ -274,6 +305,8 @@ class ServerFinto:
         ultimo = dati["messages"][-1]["content"] if isinstance(dati["messages"][-1]["content"], str) else ""
         if "Per ogni parte che cambia scegli un'azione" in primo:  # il piano della modifica: riscrive la parte 1
             self.piani_modifica.append(primo)
+            if self.piano_modifica is not None:
+                return self._risposta_chat(json.dumps(self.piano_modifica), dati)
             return self._risposta_chat(json.dumps({"parti": [{"n": 1, "azione": "riscrivi", "compito": "Aggiungi le date qui",
                                                               "unisci": []}], "nota": None}), dati)
         if "Lo studente vuole cambiare" in ultimo or "Lo studente ha chiesto una modifica" in ultimo:
@@ -291,6 +324,17 @@ class ServerFinto:
             oggetto = {"blocchi": [{"tipo": "paragrafo", "titolo": None, "testo": "Le legioni furono sconfitte a Teutoburgo.",
                                     "fonti": ids[:1]}],
                        "carte": [{"domanda": "Dove furono sconfitte le legioni?", "risposta": "A Teutoburgo."}]}
+        elif "Elenca le cartine geografiche" in primo:
+            self.richieste_cartine.append(primo)
+            oggetto = {"cartine": self.cartine}
+        elif "Scrivi in \"ordine\" quelli da guardare" in primo:
+            self.richieste_cartine.append(primo)
+            oggetto = {"ordine": [f"F{n}" for n in re.findall(r"^F(\d+)\\. ", primo, re.MULTILINE)]}
+        elif "Guarda le cartine." in primo:
+            self.richieste_cartine.append(primo)
+            oggetto = {"scelta": self.cartina_buona, "periodo": self.periodo, "perche": "si legge"}
+        elif "Lo studente vuole altre foto" in primo:
+            oggetto = {"immagini": [{"sezione": 2, "soggetto": "Tiberio", "ricerca": "Tiberius bust"}]}
         elif "Guarda la foto." in primo:
             oggetto = {"mostra": self.foto_buona, "cosa_si_vede": self.cosa_si_vede}
         elif "Prepara il PIANO di uno schema di ripasso" in primo:

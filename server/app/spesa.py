@@ -475,8 +475,8 @@ class Cassa:
         }
 
     def stima_schema(self, caratteri: int, livello: str, immagini: int, modello_piano: str,
-                     modello_scrittura: str, modello_parti: str | None = None) -> float:
-        """Piano, sezioni con il loro controllo, copertura, tabella finale, foto guardate una per una.
+                     modello_scrittura: str, modello_parti: str | None = None, cartine: int = 0) -> float:
+        """Piano, sezioni con il loro controllo, copertura, tabella finale, foto guardate una per una, cartine.
         Il piano lo fa `modello_scrittura`, parti e tabella `modello_parti` (1.3.3)."""
         modello_parti = modello_parti or modello_scrittura
         t = misure.CARATTERI_PER_TOKEN
@@ -494,7 +494,15 @@ class Cassa:
         aggiunte = max(1, sezioni // 4) * (per_sezione + rilettura)  # le parti a cui il controllo aggiunge qualcosa
         tabella = self.prezzi.costo_testo(modello_parti, int(parole * sezioni * 8 / t) + 1500, 1200)
         foto = (immagini * 2 + 3) * self.prezzi.costo_testo(modello_piano, 1800, 80)
-        return mappa + piano + sezioni * (per_sezione + rilettura) * 1.5 + copertura + aggiunte + tabella + foto
+        return (mappa + piano + sezioni * (per_sezione + rilettura) * 1.5 + copertura + aggiunte + tabella + foto
+                + self.stima_cartine(cartine, modello_piano))
+
+    def stima_cartine(self, quante: int, modello_piano: str) -> float:
+        """La scelta di quali servono, poi per ognuna l'elenco dei file e uno o due sguardi a quattro cartine insieme."""
+        if quante <= 0:
+            return 0.0
+        uno = self.prezzi.costo_testo(modello_piano, 3000, 150) + 1.5 * self.prezzi.costo_testo(modello_piano, 7000, 150)
+        return self.prezzi.costo_testo(modello_piano, 10_000, 1200) + quante * uno
 
     def stima_simulata(self, caratteri: int, minuti: int, modello_piano: str, modello_scrittura: str) -> float:
         """La preparazione, il suo controllo e la correzione alla fine."""

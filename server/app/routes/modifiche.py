@@ -99,7 +99,7 @@ def _sveglia(s: Servizi, tipo: str) -> None:
 @router.post("/modifiche/stima")
 def stima(corpo: ModificaIn, conn: sqlite3.Connection = Depends(get_conn), s: Servizi = Depends(servizi)):
     r = _controlla(conn, s, corpo)
-    return modifiche.stima(s, conn, corpo.tipo, r, list(dict.fromkeys(corpo.parti)), _file(conn, corpo, r))
+    return modifiche.stima(s, conn, corpo.tipo, r, list(dict.fromkeys(corpo.parti)), _file(conn, corpo, r), corpo.richiesta)
 
 
 @router.post("/modifiche", status_code=201)
@@ -108,7 +108,7 @@ def crea(corpo: ModificaIn, conn: sqlite3.Connection = Depends(get_conn), s: Ser
     with transazione(conn):
         r = _controlla(conn, s, corpo)
         file_aggiunti = _file(conn, corpo, r)
-        st = modifiche.stima(s, conn, corpo.tipo, r, parti, file_aggiunti)
+        st = modifiche.stima(s, conn, corpo.tipo, r, parti, file_aggiunti, corpo.richiesta)
         if not st["consentita"]:
             raise tetto(st["motivo"])
         modifiche.chiudi_ferme(conn, s.settings.dati_dir, corpo.tipo, corpo.id)

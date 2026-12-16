@@ -343,6 +343,15 @@ class TestoFinto:
     def _schema_immagini(self, d: dict) -> dict:
         return {"immagini": []}
 
+    def _cartine_scelta(self, d: dict) -> dict:
+        return {"cartine": []}
+
+    def _cartine_elenco(self, d: dict) -> dict:
+        return {"ordine": []}
+
+    def _cartine_sguardo(self, d: dict) -> dict:
+        return {"scelta": None, "periodo": None, "perche": ""}
+
     def _riassunto(self, d: dict) -> dict:
         parti = []
         for sezione in d["sezioni"]:

@@ -691,6 +691,29 @@ nome italiano, e per "Mitologiche" era entrata la foto di una pagina di dizionar
   (prima solo se non se n'era trovata nessuna); circa 0,1 centesimi in più.
 I computer dalla 1.5.3 mostrano `avvisi` in una riga a parte, non nel riquadro "Non ho trovato tutto" (guida §33.7).
 
+### 18.1 Le cartine geografiche (server 1.7.0, richiesta di Andrea del 16/12)
+Perché: lo schema 20 aveva nelle indicazioni "cartine politiche obbligatorie" ed è uscito senza, e la modifica che le
+chiedeva ha scritto didascalie di cartine che non c'erano. Le cartine sono un passo a parte, in più rispetto alle foto.
+- **Quando:** sempre se la materia è di storia (il nome ha "storia" o "geostoria", ma non è storia dell'arte, della musica,
+  del teatro, del cinema, della letteratura); nelle altre solo se le indicazioni chiedono cartine o mappe geografiche.
+  "Senza cartine" o "senza immagini" le toglie. Al massimo 3 in `essenziale`, 6 in `completo`, 8 in `approfondito` (2 in
+  più se ne chiede tante); un numero nelle indicazioni vale di più (fino a 12).
+- **Quali:** il modello legge le parti e sceglie stati, regni, imperi, leghe e guerre che lo schema spiega. Tante città
+  insieme diventano il loro gruppo (la Lega lombarda). Il codice toglie le città da sole, le cose non nominate nei documenti
+  e i doppioni (la stessa pagina di Wikipedia in anni vicini: la prima e la seconda Lega lombarda sono una cartina).
+- **Dove:** le immagini della pagina di Wikipedia italiana e inglese, le categorie "Maps of …" di Commons (prima quelle del
+  secolo giusto), la ricerca di Commons. Solo licenze libere. Il codice toglie bandiere, stemmi, cartine di posizione e alfabeti non latini, e mette in
+  ordine per territorio, anni, lingua e tipo (i vecchi atlanti dopo).
+- **Controllo:** il modello sceglie dai titoli e dalle descrizioni, poi guarda le migliori quattro insieme e ne prende una o
+  nessuna: territorio giusto, anni giusti, scritte leggibili. Gli anni nella didascalia entrano solo se sono scritti nel
+  titolo o nella descrizione del file.
+- **Nel `contenuto`:** lo stesso blocco `immagine`, con in più `"cartina": true`; sta dopo il primo blocco che parla di quella
+  cosa. Cambia e togli funzionano come per le foto. Nel PDF le cartine sono più grandi delle foto.
+- **Se manca:** `avvisi` dice il nome ("Non ho trovato una cartina giusta per: Cortenuova.") e distingue Wikipedia che non
+  risponde. Wikimedia risponde 429, o «ricerca occupata» con il codice 200, a chi va in fretta: una richiesta al secondo e
+  fino a quattro tentativi, anche per le foto (prima un 429 sembrava "nessuna foto").
+- `immagini` nella stima conta foto e cartine. Costo: circa 1 centesimo a schema al massimo.
+
 "Ascolta questa parte": l'app apre Nuova lezione con `argomento` = titolo della sezione e gli stessi `materiali` dello schema.
 
 ## 19. "Non ho capito"
@@ -1004,6 +1027,16 @@ Campi in più per mostrare il legame nei due versi:
   "titolo": "Foto pag. 52", "modifica_id": 9, "stato": "pronta", "parti": [{"n": 3, "titolo": "Evoluzionismo"}]}]`.
 In tutti e due `parti` sono le parti cambiate (`cambiate`) quando la modifica è `pronta`, prima quelle chieste (vuota con
 "Tutto"); le modifiche annullate non ci sono.
+
+### 28.7 Foto e cartine nuove in uno schema (server 1.7.0, richiesta di Andrea del 16/12)
+Una richiesta che vuole immagini ("aggiungi le cartine delle guerre", "altre 3 foto") non fa riscrivere le parti: il piano della
+modifica segna `"immagini": {"cartine": true, "foto": false}`, Lectio le cerca come in 18 e 18.1 (solo nelle `parti` indicate, se ce
+ne sono) e le mette senza toccare il testo. Le parti si riscrivono solo se la richiesta riguarda anche il testo; un compito che
+chiede solo di mettere un'immagine si scarta. `cambiate` comprende le parti con un'immagine nuova. La `nota` dice che cosa è
+entrato e che cosa manca ("Ho aggiunto 2 cartine: Lega lombarda e Regno di Sicilia. Non ho trovato una cartina giusta per: …").
+Se la richiesta era solo di immagini e non se ne trova nessuna, la modifica va in `errore` e lo schema resta com'era (Riprova le
+cerca da capo). Con sole immagini `schema_cambiato` dei riassunti e delle mappe non cambia. I numeri delle immagini non si
+riusano: la versione di prima continua a trovare le sue. Togliere una foto si fa con `DELETE …/immagini/{n}`.
 
 ## 29. Mappe (v1.8, richiesta di Andrea del 17/11)
 

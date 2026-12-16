@@ -11,6 +11,8 @@ from app import db, finto, memoria, riassunti, schema_ripasso, simulata, stile
 from app.firma import FIRMA
 
 pagamento = pytest.mark.pagamento
+# La materia delle prove è Storia: dalla 1.7.0 cerca anche le cartine (test_cartine.py).
+SENZA_CARTINE = "In questo schema non ho trovato territori o guerre da mostrare su una cartina."
 
 
 def studio_tutto(servizi, massimo=40):
@@ -299,7 +301,7 @@ def test_quante_immagini():
 def test_schema_in_prova(client, auth, servizi):
     m = materia_pronta(client, auth, servizi)
     stima = client.post("/api/schemi/stima", json={"materia_id": m["id"], "argomento": "Augusto"}, headers=auth)
-    assert stima.status_code == 200 and stima.json()["costo_eur"] == 0 and stima.json()["immagini"] == 3
+    assert stima.status_code == 200 and stima.json()["costo_eur"] == 0 and stima.json()["immagini"] == 9  # 3 foto e, in Storia, fino a 6 cartine
     s = crea_schema(client, auth, m["id"])
     assert s["stato"] == "in_coda"
     studio_tutto(servizi)
@@ -332,7 +334,7 @@ def test_schema_vero_con_foto_controllate(client, auth, servizi, server):
     assert [s["titolo"] for s in sezioni][:2] == ["Il principato", "Il senato"] and sezioni[-1]["titolo"] == "Quadro d'insieme"
     tipi = [b["tipo"] for s in sezioni for b in s["blocchi"]]
     assert "sconosciuto" not in tipi and tipi.count("immagine") == 1  # solo il soggetto nominato nei documenti
-    assert d["contenuto"]["avvisi"] == ["Ho trovato solo 1 foto sicura su 3."]
+    assert d["contenuto"]["avvisi"] == ["Ho trovato solo 1 foto sicura su 3.", SENZA_CARTINE]
     foto = next(b for s in sezioni for b in s["blocchi"] if b["tipo"] == "immagine")
     assert "CC BY-SA 4.0" in foto["credito"] and d["carte"] == 2
     assert foto["didascalia"] == "Augusto"  # solo il nome: una data qui non passerebbe dal controllo
@@ -381,7 +383,7 @@ def test_foto_che_non_mostra_il_soggetto_non_entra(client, auth, servizi, server
     server.foto_buona = False
     _, d = schema_pronto(client, auth, servizi)
     assert "immagine" not in [b["tipo"] for s in d["contenuto"]["sezioni"] for b in s["blocchi"]]
-    assert d["contenuto"]["avvisi"] == ["Non ho trovato foto sicure per questo schema."]
+    assert d["contenuto"]["avvisi"] == ["Non ho trovato foto sicure per questo schema.", SENZA_CARTINE]
 
 
 @pagamento
@@ -390,7 +392,7 @@ def test_foto_di_una_pagina_non_entra_anche_se_il_controllo_dice_si(client, auth
     server.cosa_si_vede = "Una pagina di un vecchio dizionario con un disegno"
     _, d = schema_pronto(client, auth, servizi)
     assert "immagine" not in [b["tipo"] for s in d["contenuto"]["sezioni"] for b in s["blocchi"]]
-    assert d["contenuto"]["avvisi"] == ["Non ho trovato foto sicure per questo schema."]
+    assert d["contenuto"]["avvisi"] == ["Non ho trovato foto sicure per questo schema.", SENZA_CARTINE]
 
 
 def test_pagina_o_soggetto_scritto():

@@ -17,6 +17,7 @@ Server 1.0.1: in più `server_id` in salute e abbinamento, `lectio-pc.zip.sig` s
 | `app/finto.py` | il generatore di testo finto della modalità prova |
 | `app/testo_ai.py`, `app/ocr.py`, `app/voci.py` | i fornitori (Mistral chat, Mistral OCR, Voxtral, Azure, espeak-ng), sostituibili |
 | `app/audio.py` | pezzi di voce e montaggio con ffmpeg |
+| `app/cartine.py` | le cartine geografiche degli schemi: quali servono, dove cercarle (Wikipedia, Commons), quale è giusta |
 | `app/lavoro.py` | il lavoro in sottofondo: una lezione alla volta, poi foto da leggere e schede da aggiornare |
 | `app/scheda.py` | la scheda del prof (le parti scritte da Andrea e `note_mie` non si perdono) |
 | `app/ripasso.py` | risposte scritte, correttore e Da ripassare (contratto 15.2) |

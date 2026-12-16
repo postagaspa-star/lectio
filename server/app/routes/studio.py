@@ -10,7 +10,7 @@ from starlette.datastructures import UploadFile
 from fastapi.responses import FileResponse, Response
 
 from ..firma import FIRMA
-from .. import allegati, chiarimenti, clock, lampo, lettura, mappe, modifiche, pdf, riassunti, schema_ripasso, simulata
+from .. import allegati, cartine, chiarimenti, clock, lampo, lettura, mappe, modifiche, pdf, riassunti, schema_ripasso, simulata
 from ..config import MASSIMO_BYTE_FILE
 from ..auth import richiede_token
 from ..db import get_conn, transazione
@@ -56,14 +56,15 @@ def _decidi(conn, s: Servizi, costo: float, quale: str) -> dict:
 # --- schemi --------------------------------------------------------------------------------
 
 
-def _stima_schema(conn, s: Servizi, caratteri: int, livello: str, indicazioni: str | None) -> dict:
+def _stima_schema(conn, s: Servizi, caratteri: int, livello: str, indicazioni: str | None, materia_id: int) -> dict:
     st = s.settings
     immagini = schema_ripasso.quante_immagini(livello, indicazioni)
+    quante_cartine = cartine.quante_cartine(livello, indicazioni, trova_materia(conn, materia_id)["nome"])
     decisione = _decidi(conn, s, s.cassa.stima_schema(caratteri, livello, immagini, st.modello_piano, st.modello_scrittura,
-                                                      st.modello_parti), "Questo schema")
+                                                      st.modello_parti, quante_cartine), "Questo schema")
     _, massimo = schema_ripasso.numero_sezioni(caratteri, livello)
-    decisione["minuti_preparazione"] = int(round(2 + massimo * 0.4 + immagini * 0.3))
-    decisione["immagini"] = immagini
+    decisione["minuti_preparazione"] = int(round(2 + massimo * 0.4 + immagini * 0.3 + quante_cartine * 0.6))
+    decisione["immagini"] = immagini + quante_cartine
     return decisione
 
 
@@ -108,7 +109,7 @@ def _schema_completo(conn: sqlite3.Connection, s: Servizi, schema_id: int) -> di
 @router.post("/schemi/stima")
 def stima_schema(corpo: SchemaStimaIn, conn: sqlite3.Connection = Depends(get_conn), s: Servizi = Depends(servizi)):
     _, caratteri, _ = _prepara(conn, corpo.materia_id, corpo.materiali, None, corpo.argomento)
-    return _stima_schema(conn, s, caratteri, corpo.livello, corpo.indicazioni)
+    return _stima_schema(conn, s, caratteri, corpo.livello, corpo.indicazioni, corpo.materia_id)
 
 
 @router.post("/schemi", status_code=201)
@@ -116,7 +117,7 @@ def crea_schema(corpo: SchemaIn, conn: sqlite3.Connection = Depends(get_conn), s
     ristretti, caratteri, argomento = _prepara(conn, corpo.materia_id, corpo.materiali, corpo.evento_id, corpo.argomento)
     if not argomento:
         raise non_valido("Scrivi l'argomento dello schema.", campo="argomento")
-    st = _stima_schema(conn, s, caratteri, corpo.livello, corpo.indicazioni)
+    st = _stima_schema(conn, s, caratteri, corpo.livello, corpo.indicazioni, corpo.materia_id)
     if not st["consentita"]:
         raise tetto(st["motivo"])
     ora = clock.adesso()

@@ -128,12 +128,12 @@ def _riquadro(contenuto: Paragraph, colore) -> Table:
     return t
 
 
-def _foto(percorso: Path, massimo_alto: float) -> Image | None:
+def _foto(percorso: Path, massimo_alto: float, quota: float = 0.72) -> Image | None:
     try:
         larghezza, altezza = ImageReader(str(percorso)).getSize()
     except (OSError, ValueError):
         return None
-    scala = min(LARGHEZZA * 0.72 / larghezza, massimo_alto / altezza)
+    scala = min(LARGHEZZA * quota / larghezza, massimo_alto / altezza)
     im = Image(str(percorso), width=larghezza * scala, height=altezza * scala)
     im.hAlign = "LEFT"
     return im
@@ -157,7 +157,9 @@ def _blocco(b: dict, s: dict, colore, foto: Path) -> list:
     elif tipo == "prof":
         uscita += [_riquadro(Paragraph(_testo(b.get("testo")), s["prof"]), colore), Spacer(1, 6)]
     elif tipo == "immagine":
-        im = _foto(foto / f"{b.get('n')}.jpg", 80 * mm)
+        percorso = foto / f"{b.get('n')}.jpg"
+        # Le cartine più grandi delle foto: ci sono scritte piccole da leggere anche stampate.
+        im = _foto(percorso, 125 * mm, 1.0) if b.get("cartina") else _foto(percorso, 80 * mm)
         if im is not None:
             uscita.append(KeepTogether([im, Spacer(1, 2), Paragraph(_testo(b.get("didascalia")), s["didascalia"]),
                                         Paragraph(_testo(b.get("credito")), s["piccolo"])]))

@@ -2,7 +2,8 @@
 
 Ogni fase salva quello che produce in dati/schemi/<id>/: un Riprova riparte da lì. Ogni parte
 passa dal controllo sui documenti (controllo.py). Le foto sono poche, a meno che le indicazioni
-ne chiedano tante, e ognuna viene guardata prima di metterla.
+ne chiedano tante, e ognuna viene guardata prima di metterla. Dalla 1.7.0 ci sono anche le cartine
+geografiche (cartine.py): sempre nelle materie di storia, nelle altre se le indicazioni le chiedono.
 
 Dalla 1.3.1 il piano non parte più da un pezzo del materiale scelto per somiglianza col titolo:
 il modello piccolo legge TUTTO il materiale a gruppi e segna i punti da sapere, il piano li
@@ -18,11 +19,12 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import ai, clock, controllo, db, immagini, lampo, memoria, prompt_studio, regole, stile
+from . import ai, cartine, clock, controllo, db, immagini, lampo, memoria, prompt_studio, regole, stile
 from . import scheda as schede
 from .cartella import Cartella
 from .lezione import Annullata, ErroreLezione
 from .ai import RispostaNonUsabile
+from .rete import ErroreFornitore
 from .spesa import CARATTERI_MAPPA_SCHEMA, CARATTERI_SEZIONE
 
 log = logging.getLogger("uvicorn.error")
@@ -757,7 +759,13 @@ class PreparazioneSchema:
                 if f["soggetto"].casefold() not in cercati]
 
     def _immagini(self) -> None:
+        self._foto()
+        self._cartine()
+
+    def _foto(self) -> None:
         stato = self.c.leggi("immagini.json") or {"foto": [], "candidati": None, "avvisi": []}
+        if stato.get("cartine") is not None:
+            return  # un Riprova fermo alle cartine: le foto sono già a posto
         piano = self.c.leggi("piano.json")
         voluti = quante_immagini(self.riga["livello"], self.riga["indicazioni"])
         if stato["candidati"] is None:
@@ -803,6 +811,50 @@ class PreparazioneSchema:
                                    else f"Ho trovato solo {quante} {'foto sicura' if quante == 1 else 'foto sicure'} su {voluti}."]
         self.c.scrivi("immagini.json", stato)
 
+    def _cartine(self) -> None:
+        """Le cartine, in più rispetto alle foto. Ogni risultato si salva subito in immagini.json: {"cartine": {"voci",
+        "fatte", "mancate"}} e, per quelle trovate, una riga in "foto" con "cartina" (la voce scelta)."""
+        stato = self.c.leggi("immagini.json")
+        massimo = cartine.quante_cartine(self.riga["livello"], self.riga["indicazioni"], self.riga["materia_nome"])
+        if massimo == 0 or self.ctx.foto is None:
+            return
+        lettura, piano = self.c.leggi("lettura.json"), self.c.leggi("piano.json")
+        if stato.get("cartine") is None:
+            self.avanza("immagini", frase="Scelgo le cartine")
+            parti = [{"n": n, "titolo": s["titolo"], "testo": "; ".join(s["concetti"])} for n, s in enumerate(piano["sezioni"], start=1)]
+            parole = _vocabolario(lettura, tuple(x["titolo"] for x in piano["sezioni"]) + tuple(piano["concetti"]))
+            try:
+                voci = cartine.scegli(self._chiedi_cartine, materia=self.riga["materia_nome"], argomento=lettura["argomento"],
+                                      parti=parti, massimo=massimo, nominata=lambda x: _soggetto_nominato(x, parole), gia=[],
+                                      richiesta=self.riga["indicazioni"] if cartine.chieste(self.riga["indicazioni"]) else None)
+            except RispostaNonUsabile:
+                voci = []  # le cartine sono un di più: senza, lo schema esce lo stesso
+            stato["cartine"] = {"voci": voci, "fatte": 0, "mancate": []}
+            self.c.scrivi("immagini.json", stato)
+        suo = stato["cartine"]
+        escluse = {f["file"] for f in stato["foto"] if f.get("file")}
+
+        def fatto(voce: dict, trovata: dict | None, motivo: str | None) -> None:
+            if trovata:
+                n = numero_nuovo(self.c, stato)
+                self.c.file(f"immagini/{n}.jpg").write_bytes(trovata["jpeg"])
+                stato["foto"].append(voce_cartina(n, voce, trovata))
+            else:
+                suo["mancate"].append({"nome": voce["nome"], "motivo": motivo})
+            suo["fatte"] += 1
+            self.c.scrivi("immagini.json", stato)
+
+        gia = suo["fatte"]
+        cartine.cerca_tutte(self.ctx, self._chiedi_cartine, suo["voci"][gia:], escluse, fatto,
+                            lambda i, quante, voce: self.avanza("immagini", gia + i - 1, gia + quante, f"Cerco la cartina: {voce['nome']}"))
+        nuovi = cartine.avvisi(suo["mancate"]) if suo["voci"] else [
+            "In questo schema non ho trovato territori o guerre da mostrare su una cartina."]
+        stato["avvisi"] = list(dict.fromkeys((stato.get("avvisi") or []) + nuovi))
+        self.c.scrivi("immagini.json", stato)
+
+    def _chiedi_cartine(self, compito: str, messaggi: list[dict], valida, max_token: int, cosa: str, dati: dict) -> dict:
+        return self._chiedi(compito, messaggi, self.ctx.settings.modello_piano, valida, max_token, cosa, dati)
+
     def _chiusura(self) -> None:
         lettura, piano = self.c.leggi("lettura.json"), self.c.leggi("piano.json")
         copertura, foto = self.c.leggi("copertura.json"), self.c.leggi("immagini.json")
@@ -813,10 +865,13 @@ class PreparazioneSchema:
         for f in foto["foto"]:
             indice = max(0, min(len(sezioni) - 1, f["sezione"] - 1))
             blocchi = sezioni[indice]["blocchi"]
+            if f.get("cartina"):
+                blocchi.insert(cartine.posto(blocchi, f["soggetto"]), blocco_immagine(f))
+                continue
             prima = gia_messe.get(indice, 0)
             gia_messe[indice] = prima + 1
             # In ordine, con il testo in mezzo quando ce n'è: non tutte ammucchiate nello stesso punto.
-            blocchi.insert(min(1 + 2 * prima, len(blocchi)), {"tipo": "immagine", "n": f["n"], "didascalia": f["didascalia"], "credito": f["credito"]})
+            blocchi.insert(min(1 + 2 * prima, len(blocchi)), blocco_immagine(f))
         usate: dict[str, dict] = {}
         per_id = {b["id"]: b for b in lettura["brani"]}
         for s in sezioni:
@@ -850,6 +905,25 @@ class PreparazioneSchema:
 
 def cartella(dati_dir: str, schema_id: int) -> Path:
     return Path(dati_dir) / "schemi" / str(schema_id)
+
+
+def numero_nuovo(c: Cartella, stato: dict) -> int:
+    """Il numero di un'immagine nuova: mai uno già usato, nemmeno da una versione di prima dello schema."""
+    usati = [int(f["n"]) for f in stato.get("foto") or []]
+    usati += [int(x.stem) for x in c.file("immagini").glob("*.jpg") if x.stem.isdigit()]
+    c.file("immagini").mkdir(parents=True, exist_ok=True)
+    return max(usati, default=0) + 1
+
+
+def voce_cartina(n: int, voce: dict, trovata: dict) -> dict:
+    return {"n": n, "sezione": voce["sezione"], "soggetto": voce["nome"], "ricerca": voce["pagina_en"] or voce["nome"],
+            "didascalia": trovata["didascalia"], "credito": trovata["credito"], "url": trovata["url"], "file": trovata["file"],
+            "cartina": voce, "provate": [trovata["file"]]}
+
+
+def blocco_immagine(f: dict) -> dict:
+    blocco = {"tipo": "immagine", "n": f["n"], "didascalia": f["didascalia"], "credito": f["credito"]}
+    return {**blocco, "cartina": True} if f.get("cartina") else blocco
 
 
 def in_errore(db_path: str, schema_id: int, frase: str) -> None:
@@ -886,6 +960,8 @@ def cambia_foto(ctx, riga: sqlite3.Row, n: int) -> bool:
     voce = next((f for f in stato["foto"] if f["n"] == n), None)
     if voce is None:
         return False
+    if voce.get("cartina"):
+        return _cambia_cartina(ctx, riga, c, stato, voce)
     escluse = set(voce.get("provate") or [])
     trovata = immagini.trova_foto(ctx, voce["soggetto"], voce["ricerca"], escluse, materia_id=riga["materia_id"], riferimento=f"schema:{riga['id']}")
     voce["provate"] = sorted(escluse)
@@ -895,13 +971,43 @@ def cambia_foto(ctx, riga: sqlite3.Row, n: int) -> bool:
     c.file(f"immagini/{n}.jpg").write_bytes(trovata["jpeg"])
     voce.update(url=trovata["url"], credito=trovata["credito"])
     c.scrivi("immagini.json", stato)
+    _aggiorna_blocco(ctx, riga, n, {"credito": trovata["credito"]})
+    return True
+
+
+def _aggiorna_blocco(ctx, riga: sqlite3.Row, n: int, nuovo: dict) -> None:
     contenuto = json.loads(riga["contenuto"])
     for s in contenuto["sezioni"]:
         for b in s["blocchi"]:
             if b.get("tipo") == "immagine" and b.get("n") == n:
-                b["credito"] = trovata["credito"]
+                b.update(nuovo)
     with db.aperta(ctx.settings.db_path) as conn:
         _salva_contenuto(conn, riga["id"], contenuto)
+
+
+def _cambia_cartina(ctx, riga: sqlite3.Row, c: Cartella, stato: dict, voce: dict) -> bool:
+    """Un'altra cartina della stessa cosa: mai una già vista qui, né una che c'è già in un'altra parte."""
+    def chiedi(compito, messaggi, valida, max_token, cosa, dati):
+        return ai.chiedi_json(cassa=ctx.cassa, fornitore=ctx.testo, compito=compito, messaggi=messaggi,
+                              modello=ctx.settings.modello_piano, valida=valida, max_token=max_token, cosa=cosa, dati=dati,
+                              materia_id=riga["materia_id"], riferimento=f"schema:{riga['id']}")
+
+    if ctx.foto is None:
+        return False
+    escluse = set(voce.get("provate") or []) | {f["file"] for f in stato["foto"] if f.get("file")}
+    try:
+        trovata = cartine.trova(ctx, chiedi, voce["cartina"], escluse)
+    except (immagini.NonRisponde, ErroreFornitore, RispostaNonUsabile) as e:
+        log.warning("cartina non cambiata (%s)", type(e).__name__)
+        return False
+    voce["provate"] = sorted(escluse | ({trovata["file"]} if trovata else set()))
+    if trovata is None:
+        c.scrivi("immagini.json", stato)
+        return False
+    c.file(f"immagini/{voce['n']}.jpg").write_bytes(trovata["jpeg"])
+    voce.update({k: trovata[k] for k in ("url", "credito", "file", "didascalia")})
+    c.scrivi("immagini.json", stato)
+    _aggiorna_blocco(ctx, riga, voce["n"], {"credito": trovata["credito"], "didascalia": trovata["didascalia"]})
     return True
 
 
