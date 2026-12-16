@@ -384,7 +384,8 @@ textarea.campo { height: auto; min-height: 104px; padding: 12px 14px; line-heigh
 .griglia-oggi { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .colonna { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .prossima { gap: 16px; }
-.prossima .alto { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.prossima .alto { display: flex; align-items: center; gap: 12px; }
+.prossima .alto .quando { margin-left: auto; }
 .prossima .quando { font-size: 14px; font-weight: 700; }
 .riga-lezione { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
 .riga-lezione .testi { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
@@ -436,13 +437,12 @@ textarea.campo { height: auto; min-height: 104px; padding: 12px 14px; line-heigh
 .campi-punti { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 
 /* §46 Cosa chiede il prof: la scheda piccola nella materia, i dettagli, la Modifica. */
-.prof-apri { flex-direction: row; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; border: none; text-align: left; color: inherit; cursor: pointer; transition: box-shadow .15s; }
+.prof-apri { width: 100%; padding: 16px 20px 18px; border: none; text-align: left; color: inherit; cursor: pointer; transition: box-shadow .15s; }
 .prof-apri:hover { box-shadow: var(--ombra-rilievo); }
-.prof-apri:hover .prof-nome { color: var(--m-testo); }
-.prof-apri .testi { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.prof-icona { width: 44px; height: 44px; border-radius: 14px; background: var(--m-tenue); color: var(--m-testo); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.prof-icona svg { width: 22px; height: 22px; }
-.prof-nome { font-size: 17px; font-weight: 800; }
+.prof-apri:hover .titolo-sezione { color: var(--m-testo); }
+.prof-capo { display: flex; align-items: center; gap: 12px; }
+.prof-capo .titolo-sezione { flex: 1 1 auto; min-width: 0; }
+.prof-apri .pillola { white-space: normal; overflow-wrap: anywhere; }
 .prof-stato { font-size: 14px; font-weight: 600; color: var(--tenue); flex-shrink: 0; }
 .prof-stato.lavora { color: var(--acc-tenue-testo); }
 .prof-stato.err { color: var(--err-testo); }
@@ -455,6 +455,11 @@ textarea.campo { height: auto; min-height: 104px; padding: 12px 14px; line-heigh
 .prof-corpo { display: flex; flex-direction: column; gap: 20px; }
 .prof-corpo p, .prof-lista { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .prof-griglia { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+/* In cima le percentuali e gli argomenti (su due colonne, così la fila resta bassa). */
+.prof-cima { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 20px; }
+.prof-cima .prof-argomenti { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+.prof-cima .prof-argomento { border-top: none; }
+.prof-cima .prof-tutti { grid-column: 1 / -1; }
 .prof-voci { margin: 0; display: flex; flex-direction: column; }
 .prof-voci > div { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--riga); }
 .prof-voci > div:first-child { border-top: none; padding-top: 2px; }
@@ -954,6 +959,19 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 /* ------------------------------------------------------------------ Com'è andata */
 
 .domande-esito .riga { gap: 16px; }
+.testa-esito { flex-wrap: nowrap; align-items: flex-start; }
+.testa-esito > div { flex: 1 1 auto; min-width: 0; }
+.corpo-esito { display: flex; flex-direction: column; gap: 24px; max-width: 640px; }
+/* 1.6.1: senza niente di preparato, le opzioni proposte da Lectio (pillole, se ne spuntano quante se ne vuole). */
+.opzioni-esito { gap: 24px; }
+.pillole-esito { display: flex; flex-wrap: wrap; gap: 8px; }
+.pillole-esito .nl-pillola { height: auto; min-height: 44px; padding: 8px 16px; background: var(--sup); box-shadow: var(--ombra); font-size: 15px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.pillole-esito .nl-pillola[aria-pressed="true"] { background: var(--acc-tenue); box-shadow: none; }
+.segnaposto.pillola-finta { height: 44px; border-radius: 999px; }
+.riga-file .nome-file { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elimina-verifica { align-self: center; }
+.tondo.modifica-prossima { background: transparent; color: var(--tenue); margin: -4px -6px -4px 0; }
+.tondo.modifica-prossima:hover { background: var(--sup2); color: var(--testo); filter: none; }
 /* 1.5.2: le domande in più, aggiunte una alla volta. */
 .altre-domande[hidden] { display: none; }
 .altre-domande .riga { gap: 12px; min-height: 52px; }
@@ -1616,9 +1634,7 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 @media (max-width: 899px) {
   .griglia-materia { grid-template-columns: minmax(0, 1fr); }
   .colonna-zona { padding-top: 0; }
-  .prof-griglia { grid-template-columns: minmax(0, 1fr); }
-  .prof-apri .prof-stato { display: none; }
-  .prof-apri .prof-stato.lavora, .prof-apri .prof-stato.err { display: inline; }
+  .prof-griglia, .prof-cima { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .prof-voci > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }

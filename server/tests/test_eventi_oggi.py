@@ -58,7 +58,8 @@ def test_esito_e_centratura(client, auth, servizi):
     e2 = evento(client, auth, m["id"], "2026-10-29")
     client.post(f"/api/eventi/{e2['id']}/esito", headers=auth, json={"altre_domande": "Una\nDue\nTre"})
     materia = client.get(f"/api/materie/{m['id']}", headers=auth).json()
-    assert materia["centratura"] == {"previste_uscite": 1, "uscite_totali": 4, "percentuale": 25}
+    # 1.6.6: per la seconda Lectio non aveva preparato niente: non era una previsione, la centratura non cambia.
+    assert materia["centratura"] == {"previste_uscite": 1, "uscite_totali": 1, "percentuale": 100}
 
 
 def test_esito_con_domande_di_altre_lezioni(client, auth, servizi):

@@ -645,6 +645,7 @@
   const paginaConFile = () => {
     const sopra = S.velo[S.velo.length - 1];
     if (sopra && sopra.accettaFile && sopra.riceviFile) return true; // la finestra aperta li prende (per esempio Modifica, §44.9)
+    if (S.rotta.vista === 'racconta') return !!A.fileRacconto && !S.velo.length; // la verifica corretta, insieme al racconto
     return ['materia', 'prof', 'cartella', 'gemini', 'scheda'].includes(S.rotta.vista) && !S.velo.some((v) => !v.accettaFile);
   };
   function accendi(si) {

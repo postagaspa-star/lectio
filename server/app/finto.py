@@ -264,6 +264,13 @@ class TestoFinto:
         prima = next(iter(frasi(d.get("testo") or "")), "Materiale")
         return {"titolo": _titolo_da(prima, "Materiale")}
 
+    def _proposte(self, d: dict) -> dict:
+        """Le opzioni di "Com'è andata" in prova: i titoli del materiale e l'inizio delle sue frasi."""
+        documenti = d.get("documenti") or []
+        voci = [x["titolo"] for x in documenti] + [_titolo_da(f, "") for x in documenti for f in frasi(x["testo"])[:6]]
+        riserva = ["Definizioni principali", "Esempi del libro", "Esercizi svolti in classe"]
+        return {"voci": [" ".join(v.split()[:6]) for v in voci if v.strip()][:7] + riserva}
+
     def _finale(self, d: dict) -> dict:
         piano = d["piano"]
         if (piano.get("tipo") or "spiegazione") == "interrogazione":

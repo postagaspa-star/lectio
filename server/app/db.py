@@ -535,6 +535,12 @@ ALTER TABLE simulate ADD COLUMN allegati TEXT NOT NULL DEFAULT '{}'
 """
 
 
+# 1.6.6 (16/12): le opzioni di "Com'è andata" proposte dall'AI quando per la verifica non c'era niente di preparato.
+SCHEMA_11 = """
+ALTER TABLE eventi ADD COLUMN proposte TEXT
+"""
+
+
 # Migrazioni: (versione, sql, semina). Si aggiunge in fondo, mai si modifica una già rilasciata.
 MIGRAZIONI = [
     (1, SCHEMA_1, _semina_1),
@@ -547,6 +553,7 @@ MIGRAZIONI = [
     (8, SCHEMA_8, None),
     (9, SCHEMA_9, None),
     (10, SCHEMA_10, None),
+    (11, SCHEMA_11, None),
 ]
 
 

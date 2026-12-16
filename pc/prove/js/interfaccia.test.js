@@ -120,7 +120,7 @@ test('Dopo la verifica: la X la chiude senza raccontare e non torna; se il serve
   assert.doesNotMatch(p.testo(), /Com'è andata la verifica di Inglese/);
 });
 
-test('Com\'è andata con il solo schema: si spuntano le parti dello schema; il giorno della verifica niente voto', opz, async () => {
+test('Com\'è andata con il solo schema: si spuntano le parti dello schema; il voto anche il giorno della verifica', opz, async () => {
   const p = await apri({}, null, (s) => {
     const e = s.esempio.stato.eventi.find((x) => x.id === 4);
     e.lezione_id = null;
@@ -136,9 +136,8 @@ test('Com\'è andata con il solo schema: si spuntano le parti dello schema; il g
   assert.match(righe[0].textContent, /Augusto e la nascita del principato/);
   assert.match(righe[0].textContent, /È uscita/);
   assert.match(p.testo(), /Domande in più/);
-  // Il giorno della verifica il voto non si sa ancora.
-  assert.equal(p.q('#voto'), null);
-  assert.doesNotMatch(p.testo(), /Voto/);
+  // PC 1.6.1 (Andrea, 16/12): il voto si può mettere anche il giorno stesso.
+  assert.ok(p.q('#voto'));
   p.clic(righe[1].querySelector('input'));
   p.scrivi(p.q('#altre-domande'), 'Quando morì Nerone?');
   p.clic(p.q('[data-azione="salva-esito"]'));

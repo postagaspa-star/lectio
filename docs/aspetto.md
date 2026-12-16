@@ -325,6 +325,8 @@ Prototipo `Lettore.dc.html`:
 
 ## 8. Com'è andata (dopo la verifica)
 
+Dal PC 1.6.1 vale anche il §47 (opzioni proposte, file della verifica corretta, voto sempre, Modifica).
+
 Una pagina: titolo "Com'è andata la verifica di Storia?"; quello che Lectio aveva preparato, a gruppi con la loro
 etichetta: **Le domande della lezione**, **Gli argomenti delle verifiche di prova** (PC 1.5.2, server 1.6.3: prima
 erano le domande intere dell'ultima verifica di prova, che il prof non ripete), **Le parti dello schema** (PC 1.3.13,
@@ -332,9 +334,8 @@ server 1.4.6: prima con il solo schema non c'era niente da spuntare), ogni voce 
 **È uscita** (per gli argomenti **È uscito**); sezione **Domande in più** (senza niente preparato **Le domande
 uscite**): le domande aggiunte in elenco, ognuna con la X per toglierla, e sotto un campo "Scrivi una domanda che ti
 ha fatto" con il pulsante **Aggiungi** (anche con Invio; più righe incollate diventano più domande; quella scritta e
-non aggiunta conta lo stesso); pulsante pieno **Salva**. Il **voto** non c'è il giorno
-della verifica (la scheda compare dalle 13 e il voto non si sa ancora): dal giorno dopo c'è il campo facoltativo
-**Voto** (solo la parola, senza frasi aggiunte). Risultato: anello "4 di 6 domande
+non aggiunta conta lo stesso); pulsante pieno **Salva**. Il campo facoltativo
+**Voto** (solo la parola, senza frasi aggiunte) c'è sempre, anche il giorno della verifica (Andrea, 16/12). Risultato: anello "4 di 6 domande
 previste" (senza le domande della lezione "argomenti previsti") che si riempie, frase "Ho aggiornato la scheda del prof",
 pulsante **Carica la verifica corretta** (apre Aggiungi con tipo già scelto). Niente feste.
 
@@ -1800,12 +1801,12 @@ mancava un pulsante apposta per caricare le verifiche corrette.
 
 ### 46.2 Nella materia
 
-Un pulsante a tutta larghezza (scheda bianca, raggio 22, padding 14/18): piastrella 44 con l'icona `verifica` nel colore
-della materia; "Cosa chiede il prof" 17/800; sotto la riga con l'essenziale: i due tipi di domanda più usati (mai
-"Altro"), quanti argomenti, i punti in tutto ("Aperte 60%, definizioni 25% · 3 argomenti · 90 punti"). A destra quando si
-è aggiornata ("Aggiornata oggi alle 17:05", "Aggiornata ieri", "Aggiornata il 24 novembre"), oppure "La sto aggiornando"
-(accento) o "Non si è aggiornata" (errore), e la freccia. Vuota: "Ancora vuota". Sotto i 900 px la data sparisce, i due
-stati no.
+Dal PC 1.6.1 (Andrea, lo stesso giorno: "vorrei che tornasse la parte iniziale che c'era nella versione precedente, quella
+con la percentuale e con i main argument, ma solo queste due cose, nulla di più"). Un pulsante a tutta larghezza (scheda
+bianca, raggio 22): il titolo "Cosa chiede il prof" con la freccia a destra, le pillole dei primi sei argomenti ("Date
+chiave · 3" se tornano), la barra divisa e la sua legenda ("Aperte 60%", "Definizioni 25%"). Niente date, punti o altro.
+Solo quando serve, accanto al titolo: "La sto aggiornando" (accento), "Non si è aggiornata" (errore), "Ancora vuota".
+(Nella 1.6.0 era una riga sola di testo, bocciata.)
 
 **Si aggiorna da sola**: finita la lettura di un file si richiede la scheda, e finché è `in_aggiornamento` si richiede
 ogni 5 secondi (prima la pagina smetteva appena il file era letto, e mostrava la scheda vecchia).
@@ -1817,17 +1818,19 @@ chiede il prof"; sotto "Storia · Basata su 2 verifiche, 1 interrogazione e 2 ra
 racconti sono i "Com'è andata" salvati). Sotto la testata, se serve, una riga: "Sto leggendo la verifica nuova.", "Sto
 aggiornando la scheda.", o l'errore con Riprova. Finito, l'avviso "Scheda aggiornata.".
 
-Due colonne (1,75 a 1; una sola sotto i 900 px):
+In cima, dal PC 1.6.1, **Domande** e **Argomenti** affiancati (1 a 1,75; gli argomenti su due colonne): le stesse due cose
+che si vedono fuori, nella materia (Andrea, 16/12). Sotto, due colonne (1,75 a 1; una sola sotto i 900 px):
 - a sinistra **Come fa le verifiche** e **Come interroga**: nome del campo in 148 px, valore accanto, una riga sottile tra
   un campo e l'altro (sotto i 760 px il nome sta sopra). Più voci = elenco con il punto nel colore della materia (senza
   punto se la riga comincia già con "1)"); le consegne e le domande del prof in corsivo con la riga a sinistra; i punti in
   tutto e la sufficienza in 18/800;
-- a destra **Domande** (barra divisa e legenda in colonna), **Argomenti** (con "3 volte" se tornano; un clic apre la
-  domanda d'esempio, che non c'è quando ripete solo il nome), **Come rispondere** (Quanto scrivere, Cosa corregge, Cosa
+- in cima: Domande ha la barra divisa e la legenda in colonna, Argomenti "3 volte" se tornano e un clic apre la
+  domanda d'esempio (che non c'è quando ripete solo il nome);
+- a destra **Come rispondere** (Quanto scrivere, Cosa corregge, Cosa
   premia, Consigli), **Le tue note**, **Da dove viene** (verifiche e interrogazioni lette, che si aprono, e quelle
   raccontate). Argomenti e fonti: i primi sei, poi "Vedi tutti (11)".
 
-Solo le parti piene. Senza modulo gli Argomenti vanno a sinistra. **Carica verifica** apre subito la scelta del file (anche
+Solo le parti piene. **Carica verifica** apre subito la scelta del file (anche
 foto) e il foglio di sempre con Verifica già scelta; si può anche trascinare il file nella pagina.
 
 ### 46.4 La Modifica (`#materia/{id}/scheda`)
@@ -1835,3 +1838,44 @@ foto) e il foglio di sempre con Verifica già scelta; si può anche trascinare i
 Tre schede: **In generale**, **Come fa le verifiche**, **Come interroga**; ogni casella è alta quanto il suo testo. In alto
 Indietro e "Rifalla dalle verifiche"; in basso, sempre in vista, gli errori, **Annulla** e **Salva** (torna ai dettagli).
 Uscire con qualcosa di scritto chiede "Lasciare le modifiche?" (Lascia / Continua).
+
+## 47. Le verifiche: opzioni in Com'è andata, file allegati, Modifica ed Elimina (PC 1.6.1)
+
+Richieste di Andrea (16/12): "anche se non ho fatto nessuna lezione lui non può semplicemente darmi un campo bianco da
+riempire; facciamo che lui dia comunque delle opzioni a scelta multipla, e che ci sia anche la possibilità di allegare dei
+file della verifica corretta"; "le date e i nomi delle verifiche si possano modificare, e le verifiche si possano
+eliminare"; "il voto si deve poter mettere anche il giorno stesso".
+
+### 47.1 Le opzioni
+
+Solo se Lectio non aveva preparato niente (con una lezione, uno schema o una verifica di prova si spuntano quelli, §8).
+Due gruppi di pillole, si spuntano quante se ne vuole (poche opzioni corte: pillole; gli elenchi lunghi restano righe con
+interruttore):
+- **Cosa è uscito** (interrogazione: **Cosa ti ha chiesto**): 6-8 argomenti possibili, scritti dall'AI dal titolo della
+  verifica e dal materiale della materia. Mentre arrivano, sei pillole segnaposto; il resto della pagina si usa già;
+- **Tipo di domande** (solo scritte): elenco fisso, prima quelli che il prof usa di più; Traduzioni solo nelle lingue.
+
+Sotto, il campo di sempre si chiama **Altro**. Salva senza niente di spuntato, scritto o allegato dice "Spunta cosa è
+uscito o allega la verifica.". Il risultato non mostra l'anello: non c'era una previsione da misurare.
+
+### 47.2 Verifica corretta
+
+Nelle scritte, sempre. Etichetta e pulsante **Allega file** (foto, PDF, zip); si può anche trascinare nella pagina. I file
+scelti stanno in elenco con la X e **partono con Salva**, non prima ("Mando 1 di 2…" nel pulsante). Se uno non arriva
+restano le scelte, l'errore sta sotto quel file e Salva rimanda solo quello. Poi "Leggo la verifica e aggiorno la scheda
+del prof." e il pulsante **Cosa chiede il prof**.
+
+### 47.3 Cambiare ed eliminare una verifica
+
+Un foglio solo, lo stesso di Aggiungi data: scritta o interrogazione, **Argomento**, **Quando**, **Salva**, e sotto
+**Elimina** (rosso, chiede conferma: "Schemi, lezioni e file restano."). Si apre da: la matita sulla prossima in Oggi, le
+righe di Più avanti e Vedi tutte (che ora dicono anche l'argomento), le righe di Prossime nella materia, **Modifica** in
+Com'è andata, le verifiche raccontate in "Da dove viene" (§46.3). Cambiandola da Com'è andata resta tutto quello che è già
+spuntato, scritto e allegato; le opzioni si rifanno solo se cambia l'argomento.
+
+Nella finestra di un file c'è anche la **Data**.
+
+### 47.4 Da dove viene
+
+Visa Product Design (caselle per liste corte, file che si tolgono in ogni momento), SAP Fiori (pillole fino a circa otto
+opzioni), DWP Design System (file aggiunti e file mandati sono due cose diverse, e si vede).

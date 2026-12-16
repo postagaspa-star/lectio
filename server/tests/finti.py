@@ -145,6 +145,7 @@ class ServerFinto:
         self.chat_forzata = None  # un testo fisso per la prossima chat
         self.scheda_forzata = None
         self.modulo_forzato = None
+        self.proposte = None
         self.correttore = {"esito": "parziale", "punteggio": 0.5,
                            "commento": "Giusto il senato. Manca chi governava al posto suo.",
                            "mancava": ["il ruolo di Seiano"]}
@@ -427,6 +428,8 @@ class ServerFinto:
             oggetto = {"introduzione": "Adesso domande su Augusto.",
                        "domande": [{"testo": f"Domanda del gruppo {i}?", "risposta": _parole(parole, "risposta")}
                                    for i in range(1, q + 1)]}
+        elif 'Scrivi da 6 a 8 "voci"' in primo:  # le opzioni di "Com'è andata"
+            oggetto = self.proposte or {"voci": ["Il principato", "Le riforme di Augusto", "Tiberio e Seiano", "La fine di Nerone"]}
         elif "Scrivi il titolo di questo materiale" in primo:
             oggetto = self.titolo_forzato or {"titolo": "Augusto e il principato"}
         elif "PARTE FINALE" in primo:

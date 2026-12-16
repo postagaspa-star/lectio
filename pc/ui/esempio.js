@@ -1196,15 +1196,31 @@
         if (!e) return [404, { errore: 'Verifica o interrogazione non trovata.', codice: 'non_trovato' }];
         return [200, { gruppi: previsteDi(e) }];
       }
+      // Come il server 1.6.6: senza niente di preparato, gli argomenti possibili e i tipi di domanda da spuntare.
+      const TIPI_ESITO = { aperta: 'Domande aperte', definizione: 'Definizioni', date: 'Date', esercizio: 'Esercizi', vero_falso: 'Vero o falso', scelta_multipla: 'Scelta multipla', collegamento: 'Collegamenti tra argomenti', traduzione: 'Traduzioni' };
+      if ((m = /^\/server\/api\/eventi\/(\d+)\/proposte$/.exec(p)) && metodo === 'POST') {
+        const e = s.eventi.find((x) => x.id === Number(m[1]));
+        if (!e) return [404, { errore: 'Verifica o interrogazione non trovata.', codice: 'non_trovato' }];
+        if (previsteDi(e).length) return [200, { voci: [], tipi: [] }];
+        const lingua = /ingles|tedesc|frances|latin/i.test((materia(e.materia_id) || {}).nome || '');
+        e._proposte = e._proposte || (lingua ? ['Present perfect e past simple', 'Verbi irregolari', 'Comparativi e superlativi', 'For e since', 'Vocabolario dei viaggi', 'Lettura e comprensione', 'Scrivere un\'email']
+          : ['Le cause', 'I protagonisti', 'Le date principali', 'Le conseguenze', 'Il confronto tra le due parti', 'Le parole chiave']);
+        return [200, {
+          voci: e._proposte.map((t, i) => ({ chiave: 'proposta:' + (i + 1), testo: t })),
+          tipi: e.tipo === 'orale' ? [] : Object.entries(TIPI_ESITO).filter(([k]) => k !== 'traduzione' || lingua).map(([k, t]) => ({ chiave: 'tipo:' + k, testo: t })),
+        }];
+      }
       if ((m = /^\/server\/api\/eventi\/(\d+)\/esito$/.exec(p))) {
         const e = s.eventi.find((x) => x.id === Number(m[1]));
-        const voci = corpo.voci_uscite || [];
+        const tutte = corpo.voci_uscite || [];
+        const proposte = tutte.filter((v) => /^proposta:/.test(v)).length;
+        const voci = tutte.filter((v) => !/^(proposta|tipo):/.test(v));
         const valide = e ? new Set(previsteDi(e).flatMap((g) => g.voci.map((v) => v.chiave))) : new Set();
         if (voci.some((v) => !valide.has(v))) return [422, { errore: 'Alcune cose indicate non sono tra quelle preparate per questa verifica. Riapri la pagina e riprova.', codice: 'non_valido' }];
         const uscite = new Set([...(corpo.domande_uscite || []).map((x) => 'domanda:' + x), ...voci]).size;
-        const altre = String(corpo.altre_domande || '').split('\n').filter((r) => r.trim()).length;
+        const altre = proposte + String(corpo.altre_domande || '').split('\n').filter((r) => r.trim()).length;
         const esito = { previste_uscite: uscite, totale_vere: uscite + altre, percentuale: uscite + altre ? Math.round(uscite / (uscite + altre) * 100) : 0 };
-        if (e) e.esito = esito;
+        if (e) e.esito = Object.assign({ voto: corpo.voto || null, tipi: tutte.filter((v) => /^tipo:/.test(v)), materiali: corpo.materiali || [] }, esito);
         return [200, esito];
       }
       if ((m = /^\/server\/api\/eventi\/(\d+)$/.exec(p))) {

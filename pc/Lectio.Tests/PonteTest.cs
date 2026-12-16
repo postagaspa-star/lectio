@@ -382,6 +382,8 @@ public class PonteTest
 
     [Theory]
     [InlineData("POST", "api/chiarimenti", 65)]
+    [InlineData("POST", "api/eventi/23/proposte", 65)]
+    [InlineData("POST", "api/eventi/23/esito", 30)]
     [InlineData("POST", "api/schemi/3/immagini/1/cambia", 120)]
     [InlineData("POST", "api/lezioni/3/domande/1/risposta", 200)]
     [InlineData("GET", "api/schemi/3/immagini/1", 30)]

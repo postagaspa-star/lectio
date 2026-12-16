@@ -13,6 +13,8 @@ def centratura(conn: sqlite3.Connection, materia_id: int) -> dict | None:
     trovati = False
     for e in conn.execute("SELECT esito FROM eventi WHERE materia_id = ? AND esito IS NOT NULL", (materia_id,)):
         esito = json.loads(e["esito"])
+        if esito.get("preparata") is False:
+            continue  # 1.6.6: Lectio non aveva preparato niente: non c'è una previsione da misurare
         previste += int(esito.get("previste_uscite") or 0)
         totali += int(esito.get("totale_vere") or 0)
         trovati = True
@@ -101,7 +103,7 @@ def evento(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
     esito = json.loads(r["esito"]) if r["esito"] else None
     if esito:
         esito = {k: esito.get(k) for k in ("domande_uscite", "voci_uscite", "altre_domande", "voto", "previste_uscite",
-                                            "totale_vere", "percentuale")}
+                                            "totale_vere", "percentuale", "tipi", "materiali")}
     return {
         "id": r["id"],
         "materia_id": r["materia_id"],

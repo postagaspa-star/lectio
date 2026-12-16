@@ -40,7 +40,7 @@ public sealed class Motore : IDisposable
     /// <summary>La correzione di una risposta scritta passa da un modello: può metterci, si aspetta fino a 200 s.</summary>
     public static readonly TimeSpan TempoCorrezione = TimeSpan.FromSeconds(200);
 
-    /// <summary>"Non ho capito" passa da un modello: una risposta può metterci fino a un minuto.</summary>
+    /// <summary>"Non ho capito" e le opzioni di Com'è andata passano da un modello: una risposta può metterci fino a un minuto.</summary>
     public static readonly TimeSpan TempoChiarimento = TimeSpan.FromSeconds(65);
 
     /// <summary>"Cambia foto" cerca un'altra immagine in rete: può metterci un paio di minuti.</summary>
@@ -71,7 +71,7 @@ public sealed class Motore : IDisposable
     // §28: anche una modifica chiesta (o ripresa dopo un errore) accende il giro; la sua stima no.
     private static readonly Regex PercorsoLavoroStudio = new(@"^api/(schemi|simulate)/?$|^api/(schemi|simulate)/\d+/riprova/?$|^api/simulate/\d+/consegna/?$|^api/modifiche/?$|^api/modifiche/\d+/riprova/?$", RegexOptions.CultureInvariant);
     private static readonly Regex PercorsoRiassunto = new(@"^api/schemi/\d+/(riassunti|mappe)/?$|^api/(riassunti|mappe)/\d+/riprova/?$", RegexOptions.CultureInvariant);
-    private static readonly Regex PercorsoChiarimenti = new(@"^api/chiarimenti/?$", RegexOptions.CultureInvariant);
+    private static readonly Regex PercorsoChiarimenti = new(@"^api/(chiarimenti|eventi/\d{1,12}/proposte)/?$", RegexOptions.CultureInvariant);
     private static readonly Regex PercorsoFotoSchema = new(@"^api/schemi/(\d{1,12})/immagini/(\d{1,6})(/cambia)?/?$", RegexOptions.CultureInvariant);
     private static readonly Regex PercorsoSchema = new(@"^api/schemi/(\d{1,12})/?$", RegexOptions.CultureInvariant);
     private static readonly Regex PercorsoPdf = new(@"^api/(schemi|simulate|riassunti)/\d{1,12}/pdf$", RegexOptions.CultureInvariant);

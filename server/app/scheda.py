@@ -375,6 +375,12 @@ def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None
         viste.add(chiave)
         domande.append({"doc": doc, "testo": testo, "tipo": tipo_vero(d.get("tipo"), testo),
                         "argomento": _testo(d.get("argomento"), 80)})
+    # 1.6.6: se del racconto c'è anche il file della verifica, e dal file escono le domande, quelle del racconto sono
+    # le stesse: si contano una volta sola.
+    dal_file = {d["doc"] for d in domande if d["doc"].startswith("V")}
+    doppi = {f"E{i}" for i, e in enumerate(esiti, start=1)
+             if {x["id"] for x in documenti if x.get("materiale_id") in (e.get("materiali") or [])} & dal_file}
+    domande = [d for d in domande if d["doc"] not in doppi]
     quanti: dict[str, int] = {}
     for d in domande:
         quanti[d["tipo"]] = quanti.get(d["tipo"], 0) + 1
@@ -616,8 +622,15 @@ def _documenti(conn: sqlite3.Connection, materia_id: int) -> list[dict]:
         if not testo:
             break
         totale += len(testo)
-        documenti.append({"id": f"V{i}", "tipo": m["tipo"], "titolo": m["titolo"], "data": m["data"], "testo": testo})
+        documenti.append({"id": f"V{i}", "tipo": m["tipo"], "titolo": m["titolo"], "data": m["data"], "testo": testo,
+                          "materiale_id": m["id"]})
     return documenti
+
+
+def _solo_file(esito: dict) -> bool:
+    """1.6.6: raccontata solo con il file della verifica corretta, senza spuntare né scrivere niente: parla il file."""
+    return bool(esito.get("materiali")) and not any(
+        esito.get(k) for k in ("domande_uscite", "testi_uscite", "altre_domande", "tipi", "voto"))
 
 
 def _esiti(conn: sqlite3.Connection, materia_id: int) -> list[dict]:
@@ -631,7 +644,10 @@ def _esiti(conn: sqlite3.Connection, materia_id: int) -> list[dict]:
             f"SELECT testo FROM domande WHERE id IN ({','.join('?' * len(ids))})", ids)] if ids else []
         uscite += [str(x) for x in esito.get("testi_uscite") or [] if str(x).strip()]  # 1.4.6: simulata e schema
         altre = [r.strip() for r in (esito.get("altre_domande") or "").split("\n") if r.strip()]
-        esiti.append({"quando": e["data"], "tipo": "orale" if e["tipo"] == "orale" else "scritta",
+        tipi = [str(x) for x in esito.get("tipi") or []]
+        if _solo_file(esito):
+            continue
+        esiti.append({"tipi": tipi, "materiali": esito.get("materiali") or [], "quando": e["data"], "tipo": "orale" if e["tipo"] == "orale" else "scritta",
                       "voto": esito.get("voto") or "", "uscite": uscite, "altre": altre})
     return esiti
 
@@ -639,11 +655,12 @@ def _esiti(conn: sqlite3.Connection, materia_id: int) -> list[dict]:
 def conta_basi(conn: sqlite3.Connection, materia_id: int) -> dict:
     r = conn.execute(
         "SELECT (SELECT COUNT(*) FROM materiali WHERE materia_id = ? AND stato = 'pronto' AND tipo = 'verifica') AS v,"
-        " (SELECT COUNT(*) FROM materiali WHERE materia_id = ? AND stato = 'pronto' AND tipo = 'interrogazione') AS i,"
-        " (SELECT COUNT(*) FROM eventi WHERE materia_id = ? AND esito IS NOT NULL) AS e",
-        (materia_id, materia_id, materia_id),
+        " (SELECT COUNT(*) FROM materiali WHERE materia_id = ? AND stato = 'pronto' AND tipo = 'interrogazione') AS i",
+        (materia_id, materia_id),
     ).fetchone()
-    return {"verifiche": r["v"], "interrogazioni": r["i"], "esiti": r["e"]}
+    racconti = sum(not _solo_file(json.loads(e["esito"])) for e in conn.execute(
+        "SELECT esito FROM eventi WHERE materia_id = ? AND esito IS NOT NULL", (materia_id,)))
+    return {"verifiche": r["v"], "interrogazioni": r["i"], "esiti": racconti}
 
 
 def aggiorna(ctx, materia_id: int) -> None:

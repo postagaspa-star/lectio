@@ -201,6 +201,21 @@ centesimi in più per ogni aggiornamento); se quella chiamata non riesce, resta 
 - `POST /api/eventi/{id}/nascondi-racconto` → `{"ok": true}` (server 1.4.5): chiude la scheda "Dopo la verifica" di Oggi
   senza raccontare; l'esito resta `null` e l'evento non torna in `da_raccontare`.
 
+Dal server 1.6.6 (richieste di Andrea del 16/12/2026):
+- `POST /api/eventi/{id}/proposte` → `{"voci": [{"chiave": "proposta:1", "testo": "Velocità media"}], "tipi": [{"chiave":
+  "tipo:esercizio", "testo": "Esercizi"}]}`: le opzioni di "Com'è andata" quando `/previste` è vuoto (altrimenti i due
+  elenchi sono vuoti e non si spende niente). Gli argomenti (al massimo 8) li scrive l'AI una volta per evento, dal titolo
+  e dal materiale che ne parla; restano salvati finché non cambiano argomento o tipo. Se l'AI non va o il tetto è finito
+  si propongono i titoli del materiale e alla chiamata dopo si riprova. `tipi` è un elenco fisso (vuoto per un orale),
+  prima quelli che il prof usa di più. Può metterci fino a 40 secondi.
+- `esito` accetta quelle chiavi in `voci_uscite` e anche `"materiali": [247]`: i file della verifica corretta già caricati
+  nella stessa materia (se no 422 sul campo `materiali`). Le proposte spuntate contano in `totale_vere` ma non in
+  `previste_uscite`, e un evento senza niente di preparato non entra nella `centratura`. Nella scheda del prof il racconto e
+  i suoi file sono la stessa verifica: le domande si contano una volta sola. `esito` in uscita ha anche `tipi` e `materiali`.
+- `PATCH /api/eventi/{id}`: spostare l'evento più avanti annulla il "Nascondi". `DELETE`: schemi, lezioni e verifiche di
+  prova restano (con `evento_id` null); se era raccontato la scheda del prof si rifà senza quel racconto.
+- `PATCH /api/materiale/{id}` accetta anche `"data": "2026-12-15"`.
+
 ## 8. Voci, stime e spesa
 
 `GET /api/voci` →

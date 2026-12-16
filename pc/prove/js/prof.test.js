@@ -30,13 +30,9 @@ test('quando si è aggiornata: oggi con l\'ora, ieri, poi la data (l\'8 e l\'11 
   assert.equal(L.aggiornataIl(null, '2026-12-16'), '');
 });
 
-test('la riga della scheda piccola: i due tipi più usati (mai Altro), quanti argomenti, i punti', () => {
-  const sc = {
-    tipi_domanda: [{ tipo: 'aperta', quota: 0.08 }, { tipo: 'altro', quota: 0.54 }, { tipo: 'esercizio', quota: 0.38 }],
-    argomenti: [{ nome: 'Densità', volte: 1, esempio: '' }], verifiche: { punti_totali: 100, sufficienza: 58 },
-  };
-  assert.equal(L.sintesiScheda(sc), 'Esercizi 38%, aperte 8% · 1 argomento · 100 punti');
-  assert.equal(L.sintesiScheda({}), '');
+test('i tipi di domanda dal più usato; la scheda è piena anche con le sole note', () => {
+  const sc = { tipi_domanda: [{ tipo: 'aperta', quota: 0.08 }, { tipo: 'vero_falso', quota: 0 }, { tipo: 'esercizio', quota: 0.92 }] };
+  assert.deepEqual(L.tipiInOrdine(sc).map((t) => t.nome + ' ' + t.percentuale + '%'), ['Esercizi 92%', 'Aperte 8%']);
   assert.equal(L.schedaPiena({}), false);
   assert.equal(L.schedaPiena({ note_mie: 'Chiede le date' }), true);
 });
@@ -50,13 +46,14 @@ test('l\'esempio di un argomento si vede solo se dice qualcosa in più del nome'
 
 // --- La scheda piccola -----------------------------------------------------------------------------------
 
-test('materia: la scheda piccola dice l\'essenziale e con un clic apre i dettagli; Indietro torna alla materia', opz, async () => {
+test('materia: la scheda ha solo gli argomenti e le percentuali, e con un clic apre i dettagli; Indietro torna alla materia', opz, async () => {
   const p = await apri('#materia/1');
   const b = await p.aspetta(() => azione(p, 'apri-prof'));
   assert.match(b.textContent, /Cosa chiede il prof/);
-  assert.match(b.textContent, /Aperte 60%, definizioni 25% · 3 argomenti · 90 punti/);
-  assert.match(b.textContent, /Aggiornata il 24 ottobre/);
-  // Gli elenchi lunghi non stanno più nella pagina della materia.
+  // Andrea, 16/12: "la percentuale e i main argument, ma solo queste due cose, nulla di più".
+  assert.deepEqual(Array.from(b.querySelectorAll('.legenda span')).map((x) => x.textContent).slice(0, 2), ['Aperte 60%', 'Definizioni 25%']);
+  assert.equal(b.querySelectorAll('.pillola.argomento').length, 3);
+  assert.doesNotMatch(b.textContent, /punti|ggiornata|Basata/);
   assert.doesNotMatch(p.q('.pagina-materia').textContent, /Come fa le verifiche|Cosa corregge/);
   p.clic(b);
   await p.aspetta(() => p.w.location.hash === '#materia/1/prof' && p.q('[data-modulo="verifiche"]'));
@@ -85,9 +82,9 @@ test('dopo una verifica nuova la scheda piccola si aggiorna da sola, anche se il
     return undefined;
   };
   p.A.vai('#materia/1');
-  await p.aspetta(() => azione(p, 'apri-prof') && /1 argomento/.test(azione(p, 'apri-prof').textContent));
+  await p.aspetta(() => azione(p, 'apri-prof') && /Uno/.test(azione(p, 'apri-prof').textContent));
   await p.aspetta(() => /La sto aggiornando/.test(azione(p, 'apri-prof').textContent));
-  await p.aspetta(() => /2 argomenti/.test(azione(p, 'apri-prof').textContent) && /Aggiornata oggi alle 10:05/.test(azione(p, 'apri-prof').textContent));
+  await p.aspetta(() => /Due/.test(azione(p, 'apri-prof').textContent) && !/La sto aggiornando/.test(azione(p, 'apri-prof').textContent));
   // Finito: non si chiede più niente.
   const n = p.s.chiamate('GET', SCHEDA).length;
   await B.dorme(350);

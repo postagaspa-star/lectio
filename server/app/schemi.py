@@ -181,6 +181,8 @@ class EsitoIn(Corpo):
     voci_uscite: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=300)
     altre_domande: str = Field(default="", max_length=4000)
     voto: str | None = Field(default=None, max_length=20)
+    # 1.6.6: i file della verifica corretta caricati insieme al racconto (id del materiale della stessa materia).
+    materiali: list[StrictInt] = Field(default_factory=list, max_length=20)
 
 
 class StimaIn(Corpo):
@@ -212,6 +214,9 @@ class MaterialePatch(Corpo):
     tipo: TipoMateriale | None = None
     # Contratto 27: se c'è (anche null = fuori dalle cartelle) lo sposta; se manca non cambia niente.
     cartella_id: StrictInt | None = None
+    data: str | None = None  # 1.6.6: il giorno della verifica (o degli appunti)
+
+    _d = field_validator("data")(classmethod(lambda cls, v: _data(v)))
 
     @field_validator("titolo")
     @classmethod

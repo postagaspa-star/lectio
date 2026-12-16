@@ -771,6 +771,7 @@
     const t = pulisciTitolo(ora.titolo);
     if (ora.titolo != null && t !== pulisciTitolo(originale.titolo)) c.titolo = t;
     if (ora.tipo && ora.tipo !== originale.tipo) c.tipo = ora.tipo;
+    if (ora.data && ora.data !== originale.data) c.data = ora.data;
     if (Object.prototype.hasOwnProperty.call(ora, 'cartella_id')) {
       const prima = originale.cartella_id == null ? null : originale.cartella_id;
       const dopo = ora.cartella_id == null ? null : ora.cartella_id;
@@ -1124,18 +1125,6 @@
   function tipiInOrdine(sc) {
     return ((sc && sc.tipi_domanda) || []).filter((t) => t.quota > 0).sort((a, b) => b.quota - a.quota)
       .map((t) => ({ tipo: t.tipo, nome: NOMI_TIPI_DOMANDA[t.tipo] || t.tipo, percentuale: Math.round(t.quota * 100) }));
-  }
-
-  /** La riga della scheda piccola: "Aperte 60%, definizioni 25% · 3 argomenti · 90 punti". */
-  function sintesiScheda(sc) {
-    const parti = [];
-    const tipi = tipiInOrdine(sc).filter((t) => t.tipo !== 'altro').slice(0, 2);
-    if (tipi.length) parti.push(tipi.map((t, i) => (i ? t.nome.toLowerCase() : t.nome) + ' ' + t.percentuale + '%').join(', '));
-    const n = ((sc && sc.argomenti) || []).length;
-    if (n) parti.push(plurale(n, 'argomento', 'argomenti'));
-    const punti = modulo(sc).verifiche.punti_totali;
-    if (punti != null) parti.push(voto(punti) + ' punti');
-    return parti.join(' · ');
   }
 
   /** L'esempio di un argomento da mostrare: '' se ripete solo il nome (succede con gli argomenti raccontati). */
@@ -2197,7 +2186,7 @@
     CAMPI_VERIFICHE, CAMPI_INTERROGAZIONI, LIMITI_MODULO, TESTO_MODULO, numeroScritto, modulo, frasePuntiModulo, righeModulo, campiModulo, braniDaMostrare,
     creaSequenza, voceDi, statoVoci, sceltaVoce, etichettaPrepara, prontaIn,
     estensione, controllaFile, eImmagine, righe, testoInterrogazione, codiceValido, prof, plurale, sottoMateria, basataSu, leggiRotta,
-    aggiornataIl, tipiInOrdine, sintesiScheda, esempioArgomento, schedaPiena,
+    aggiornataIl, tipiInOrdine, esempioArgomento, schedaPiena,
     FORME_SCHEMA, LIVELLI_SCHEMA, SPUNTI_SCHEMA, TIPI_BLOCCO, BLOCCHI_CHIARIBILI, pezziGrassetto, senzaGrassetto, blocchiNoti, passaggioDelBlocco, fontiDelBlocco, segnoFonti, segniDeiBlocchi, testaOpera,
     minutiLettura, nomeForma, nomeLivello, riassuntoSchema, percentualeLavoro, statoRigaSchema, mancanzeSchema, avvisiSchema, nomeFilePdf,
     SPUNTI_CHIARIMENTO, MASSIMO_DOMANDA, CONTATORE_DOMANDA_DA, costoChiarimento, etichettaMinuto,

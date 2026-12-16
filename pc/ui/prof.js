@@ -1,7 +1,7 @@
 /*
  * Lectio per il computer: Cosa chiede il prof (docs/aspetto.md §46, contratto §5 e §5.1).
  * Tre livelli, ognuno col suo compito:
- *   1. nella materia una scheda piccola, tutta cliccabile (A.schedaProf);
+ *   1. nella materia una scheda con gli argomenti principali e le percentuali, tutta cliccabile (A.schedaProf);
  *   2. i dettagli, da leggere (#materia/1/prof), con il pulsante per caricare le verifiche corrette;
  *   3. la Modifica (#materia/1/scheda), per correggere quello che ha raccolto l'AI.
  */
@@ -33,7 +33,16 @@
     return r.ok;
   }
 
-  // ================================================================== 1. La scheda piccola nella materia
+  /** La barra divisa con le percentuali e la sua legenda ("Aperte 60%"). null senza tipi. */
+  A.barraTipi = function (sc) {
+    const tipi = L.tipiInOrdine(sc);
+    if (!tipi.length) return null;
+    const divisa = h('span', { class: 'divisa', 'aria-hidden': 'true' }, tipi.map(() => h('span', { stile: { width: '0%' } })));
+    requestAnimationFrame(() => tipi.forEach((t, i) => { divisa.children[i].style.width = t.percentuale + '%'; }));
+    return h('span', { class: 'tipi-domanda' }, divisa, h('span', { class: 'legenda' }, tipi.map((t) => h('span', null, t.nome + ' ' + t.percentuale + '%'))));
+  };
+
+  // ================================================================== 1. La scheda nella materia
 
   /** { el, carica }: si tiene aggiornata da sola mentre il server la riscrive. */
   A.schedaProf = function (m, vivo) {
@@ -46,13 +55,13 @@
       if (!r.ok) { svuota(el, A.erroreConRiprova(r, carica)); return; }
       const sc = r.dati || {};
       const lavora = sc.stato === 'in_aggiornamento';
-      const sotto = L.sintesiScheda(sc) || L.basataSu(sc.basata_su) || (L.schedaPiena(sc) ? 'Apri' : 'Ancora vuota');
-      const stato = lavora ? 'La sto aggiornando' : sc.stato === 'errore' ? 'Non si è aggiornata' : L.aggiornataIl(sc.aggiornata_il);
+      const argomenti = (sc.argomenti || []).slice(0, MASSIMO_VOCI);
+      const stato = lavora ? 'La sto aggiornando' : sc.stato === 'errore' ? 'Non si è aggiornata' : L.schedaPiena(sc) ? null : 'Ancora vuota';
       svuota(el, h('button', { type: 'button', class: 'scheda prof-apri', 'data-azione': 'apri-prof', onclick: () => A.vai('#materia/' + m.id + '/prof') },
-        h('span', { class: 'prof-icona', 'aria-hidden': 'true' }, icona('verifica')),
-        h('span', { class: 'testi' }, h('span', { class: 'prof-nome' }, 'Cosa chiede il prof'), h('span', { class: 'secondario' }, sotto)),
-        stato ? h('span', { class: 'prof-stato' + (lavora ? ' lavora' : sc.stato === 'errore' ? ' err' : '') }, stato.charAt(0).toUpperCase() + stato.slice(1)) : null,
-        icona('freccia', 'freccia-riga')));
+        h('span', { class: 'prof-capo' }, h('span', { class: 'titolo-sezione' }, 'Cosa chiede il prof'),
+          stato ? h('span', { class: 'prof-stato' + (lavora ? ' lavora' : sc.stato === 'errore' ? ' err' : '') }, stato) : null, icona('freccia', 'freccia-riga')),
+        argomenti.length ? h('span', { class: 'pillole' }, argomenti.map((a) => h('span', { class: 'pillola argomento' }, a.nome + (a.volte > 1 ? ' · ' + a.volte : '')))) : null,
+        A.barraTipi(sc)));
       if (lavora) timer = setTimeout(() => { if (vivo()) carica(); }, T.lettura);
       if (A.visitaDopoDisegno) A.visitaDopoDisegno();
     }
@@ -84,6 +93,8 @@
     let disegnati = '';
     let timer = null;
 
+    // Se c'è solo il file della verifica corretta, nell'elenco delle fonti c'è già il file.
+    const raccontata = (e) => !(e.materiali || []).length || e.totale_vere > 0 || (e.tipi || []).length > 0 || !!e.voto;
     async function carica() {
       clearTimeout(timer);
       const [r, rm, re] = await Promise.all([A.api.get(percorso(m)), A.api.get('/server/api/materie/' + m.id + '/materiale'), A.api.get('/server/api/eventi')]);
@@ -93,7 +104,7 @@
       dati = {
         sc: r.dati || {},
         file: rm.ok ? (rm.dati || []).filter((x) => DEL_PROF.includes(x.tipo)) : [],
-        racconti: re.ok ? (re.dati || []).filter((e) => e.materia_id === m.id && e.esito) : [],
+        racconti: re.ok ? (re.dati || []).filter((e) => e.materia_id === m.id && e.esito && raccontata(e.esito)) : [],
       };
       const firma = JSON.stringify(dati);
       if (firma !== disegnati) { disegnati = firma; disegna(); }
@@ -119,14 +130,13 @@
         return;
       }
       const moduli = [parteModulo(sc, 'verifiche', 'Come fa le verifiche'), parteModulo(sc, 'interrogazioni', 'Come interroga')].filter(Boolean);
-      const argomenti = schedaArgomenti(sc);
-      const lato = [schedaDomande(sc), argomenti, schedaRisposte(sc), schedaNote(sc), fonti].filter(Boolean);
-      // Senza il modulo la colonna grande resterebbe vuota: ci vanno gli argomenti.
-      const grande = moduli.length ? moduli : [argomenti].filter(Boolean);
-      const piccola = moduli.length ? lato : lato.filter((x) => x !== argomenti);
-      svuota(corpo, grande.length && piccola.length
-        ? h('div', { class: 'prof-griglia' }, h('div', { class: 'colonna' }, grande), h('div', { class: 'colonna' }, piccola))
-        : h('div', { class: 'colonna' }, grande, piccola));
+      // 1.6.1 (Andrea, 16/12): prima di tutto le percentuali e gli argomenti, come fuori nella materia. Poi i dettagli.
+      const cima = [schedaDomande(sc), schedaArgomenti(sc)].filter(Boolean);
+      const lato = [schedaRisposte(sc), schedaNote(sc), fonti].filter(Boolean);
+      svuota(corpo, cima.length === 2 ? h('div', { class: 'prof-cima' }, cima) : cima,
+        moduli.length && lato.length
+          ? h('div', { class: 'prof-griglia' }, h('div', { class: 'colonna' }, moduli), h('div', { class: 'colonna' }, lato))
+          : h('div', { class: 'colonna' }, moduli, lato));
     }
 
     const scheda = (titolo, dettagli, ...figli) => h('section', Object.assign({ class: 'scheda' }, dettagli), h('h2', { class: 'titolo-sezione' }, titolo), figli);
@@ -205,8 +215,8 @@
     function schedaFonti(file, racconti) {
       if (!file.length && !racconti.length) return null;
       const voci = file.map((x) => ({ data: x.data || '', el: () => A.rigaMateriale(x, m, carica) }))
-        .concat(racconti.map((e) => ({ data: e.data || '', el: () => h('div', { class: 'riga', 'data-racconto': String(e.id) }, icona('interrogazione', 'icona-tipo'),
-          h('div', { class: 'testi' }, h('span', { class: 'forte' }, A.titoloEvento(e, m)),
+        .concat(racconti.map((e) => ({ data: e.data || '', el: () => h('button', { type: 'button', class: 'riga', 'data-racconto': String(e.id), onclick: () => A.apriVerifica(e, m, carica) }, icona('interrogazione', 'icona-tipo'),
+          h('span', { class: 'testi' }, h('span', { class: 'forte' }, A.titoloEvento(e, m)),
             h('span', { class: 'secondario' }, 'Raccontata da te · ' + L.dataBreve(e.data) + (e.esito.voto ? ' · voto ' + e.esito.voto : '')))) })))
         .sort((a, b) => b.data.localeCompare(a.data));
       return scheda('Da dove viene', { 'data-parte': 'fonti' }, h('div', { class: 'prof-fonti' }, conTutti('fonti', voci.map((v) => v.el()), 'Vedi tutte')));

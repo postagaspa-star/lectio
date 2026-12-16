@@ -1,7 +1,7 @@
 /*
  * Lectio per il computer: le pagine (docs/aspetto.md §3-§5, §8-§10) e i loro fogli.
- * Oggi, Materie (+ Nuova/Modifica materia), Materia (+ Aggiungi materiale, Aggiungi data, testo letto),
- * Lezioni, Per Gemini, Impostazioni, Com'è andata. Cosa chiede il prof sta in prof.js (§46).
+ * Oggi, Materie (+ Nuova/Modifica materia), Materia (+ Aggiungi materiale, testo letto), Lezioni, Per Gemini,
+ * Impostazioni. Cosa chiede il prof sta in prof.js (§46); le date e Com'è andata in verifiche.js (§8, §47).
  */
 (function () {
   'use strict';
@@ -121,7 +121,8 @@
       h('span', { class: 'etichetta' }, 'La prossima'),
       h('div', { class: 'scheda rilievo prossima ' + A.classeMateria(m.colore), 'data-visita': 'prossima' },
         h('div', { class: 'alto' }, A.pillolaMateria(m, () => { if (A.visitaEvento) A.visitaEvento('apri-materia'); A.vai('#materia/' + m.id); }, { 'data-visita': 'pillola-prossima' }),
-          h('span', { class: 'quando' }, L.quando(p.tra_giorni))),
+          h('span', { class: 'quando' }, L.quando(p.tra_giorni)),
+          h('button', { type: 'button', class: 'tondo piccolo modifica-prossima', 'aria-label': 'Modifica la verifica', title: 'Modifica', 'data-azione': 'modifica-verifica', onclick: () => A.apriVerifica(ev, m) }, icona('matita'))),
         h('div', { stile: { display: 'flex', flexDirection: 'column', gap: '4px' } },
           h('span', { class: 'titolo-grande' }, titoloEvento(ev, m)),
           h('span', { class: 'secondario' }, L.dataLunga(ev.data) + ' · ' + (ev.tipo === 'orale' ? 'orale' : 'scritta'))),
@@ -182,10 +183,11 @@
     return scheda;
   }
 
-  function rigaEvento(e, materia, traGiorni) {
+  /** Una verifica in un elenco: un clic la apre per cambiarla o eliminarla (§47). */
+  function rigaEvento(e, materia, traGiorni, dopo) {
     const m = A.materiaDi(materia && materia.id) || materia || { nome: '', colore: 'ambra' };
-    return h('div', { class: 'riga' }, A.pallino(m.colore, true),
-      h('div', { class: 'testi' }, h('span', { class: 'forte' }, m.nome), h('span', { class: 'secondario' }, tipoEvento(e) + ' · ' + L.dataLunga(e.data))),
+    return h('button', { type: 'button', class: 'riga', 'data-verifica': String(e.id), onclick: () => A.apriVerifica(e, m, dopo) }, A.pallino(m.colore, true),
+      h('span', { class: 'testi' }, h('span', { class: 'forte' }, m.nome), h('span', { class: 'secondario' }, [tipoEvento(e), e.argomento, L.dataLunga(e.data)].filter(Boolean).join(' · '))),
       h('span', { class: 'destra' }, traGiorni === 0 ? 'oggi' : traGiorni === 1 ? 'domani' : traGiorni + ' giorni'));
   }
 
@@ -199,12 +201,13 @@
   function apriTutteLeDate() {
     A.apriFoglio({
       titolo: 'Verifiche e interrogazioni',
-      corpo: async (c) => {
+      corpo: async function riempi(c) {
         svuota(c, A.segnaposto(3));
         const r = await A.api.get('/server/api/eventi?da=' + L.iso());
         if (!r.ok) { svuota(c, A.erroreConRiprova(r)); return; }
+        const dopo = () => { riempi(c); if (S.aggiornaPagina) S.aggiornaPagina(); };
         const futuri = (r.dati || []).filter((e) => L.giorniFra(L.iso(), e.data) >= 0).sort((a, b) => a.data.localeCompare(b.data));
-        svuota(c, futuri.length ? h('div', { class: 'elenco', stile: { boxShadow: 'none', padding: '0' } }, futuri.map((e) => rigaEvento(e, A.materiaDi(e.materia_id), L.giorniFra(L.iso(), e.data))))
+        svuota(c, futuri.length ? h('div', { class: 'elenco', stile: { boxShadow: 'none', padding: '0' } }, futuri.map((e) => rigaEvento(e, A.materiaDi(e.materia_id), L.giorniFra(L.iso(), e.data), dopo)))
           : h('p', { class: 'forte' }, 'Nessuna verifica in arrivo'));
       },
     });
@@ -385,7 +388,7 @@
       prof.el,
       h('div', { class: 'griglia-materia', 'data-fila': 'date' },
         h('div', { class: 'sezione', 'data-sezione': 'prossime' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Prossime'),
-          h('button', { type: 'button', class: 'pulsante testo', onclick: () => apriAggiungiData(m) }, 'Aggiungi data')), prossime),
+          h('button', { type: 'button', class: 'pulsante testo', 'data-azione': 'aggiungi-data', onclick: () => A.apriVerifica(null, m) }, 'Aggiungi data')), prossime),
         h('div', { class: 'sezione', 'data-sezione': 'ripasso' }, h('div', { class: 'testa-sezione' }, h('h2', { class: 'titolo-sezione' }, 'Da ripassare')), h('div', { class: 'colonna-ripasso' }, lampo, ripasso))),
       h('div', { class: 'sezione', 'data-sezione': 'binario' }, binario, lezioni, schemi, simulate),
       h('div', { class: 'griglia-materia', 'data-fila': 'materiale' },
@@ -466,7 +469,7 @@
         svuota(prossime, futuri.length ? futuri.map((e) => {
           const l = lez.find((x) => x.id === e.lezione_id);
           const frase = l ? (l.stato === 'pronta' ? 'lezione pronta' : l.stato === 'errore' ? 'lezione non riuscita' : 'lezione in preparazione') : 'nessuna lezione';
-          return h('div', { class: 'riga' }, h('div', { class: 'testi' }, h('span', { class: 'forte' }, titoloEvento(e, m)), h('span', { class: 'secondario' }, L.dataLunga(e.data) + ' · ' + frase)),
+          return h('button', { type: 'button', class: 'riga', 'data-verifica': String(e.id), onclick: () => A.apriVerifica(e, m) }, h('span', { class: 'testi' }, h('span', { class: 'forte' }, titoloEvento(e, m)), h('span', { class: 'secondario' }, L.dataLunga(e.data) + ' · ' + frase)),
             h('span', { class: 'destra', stile: { color: 'var(--testo)', fontWeight: '700' } }, L.quando(L.giorniFra(L.iso(), e.data))));
         }) : h('div', { class: 'riga' }, h('span', { class: 'secondario' }, 'Nessuna data in arrivo')));
       } else svuota(prossime, A.erroreConRiprova(r, caricaEventi));
@@ -574,6 +577,7 @@
         daLectio ? h('span', { class: 'mat-nota', 'data-nota': 'cartella' }, 'Messo qui da Lectio') : null);
     }
     const titolo = h('input', { class: 'mat-titolo', id: 'mat-titolo', maxlength: '120', value: x.titolo || '', placeholder: 'Scrivi un titolo', autocomplete: 'off' });
+    const giorno = h('input', { class: 'campo', id: 'mat-data', type: 'date', value: x.data || '' });
     const nota = h('span', { class: 'mat-nota', 'data-nota': 'titolo' });
     const erroreTitolo = h('span', { class: 'errore-campo', role: 'alert' });
     const letto = h('div', { class: 'letto', 'data-letto': 'si', 'aria-busy': 'true' }, h('div', { class: 'segnaposto riga-finta' }), h('div', { class: 'segnaposto riga-finta', stile: { width: '45%' } }));
@@ -603,7 +607,7 @@
     async function salvaOra() {
       if (st.invio) return;
       if (!L.pulisciTitolo(titolo.value)) { erroreTitolo.textContent = 'Scrivi un titolo.'; titolo.focus(); return; }
-      const campi = L.campiCambiati(salvato, { titolo: titolo.value, tipo: st.tipo, cartella_id: st.cartella });
+      const campi = L.campiCambiati(salvato, { titolo: titolo.value, tipo: st.tipo, data: giorno.value, cartella_id: st.cartella });
       svuota(esito);
       if (!Object.keys(campi).length) { salvatoPer2s(); return; }
       st.invio = true;
@@ -627,6 +631,7 @@
       else if (ricarica) ricarica();
     }
     titolo.addEventListener('input', torna);
+    giorno.addEventListener('input', torna);
     titolo.addEventListener('keydown', (e) => { if (e.key === 'Enter') salvaOra(); });
     salva.addEventListener('click', salvaOra);
 
@@ -638,6 +643,7 @@
         h('div', { class: 'mat-testa' }, A.pillolaMateria(m), h('span', { class: 'spazio' }),
           h('button', { type: 'button', class: 'tondo', 'aria-label': 'Chiudi', onclick: () => c.chiudi() }, icona('chiudi'))),
         h('label', { class: 'campo-gruppo', for: 'mat-titolo' }, h('span', { class: 'etichetta' }, 'Titolo'), titolo, nota, erroreTitolo),
+        h('label', { class: 'campo-gruppo', for: 'mat-data' }, h('span', { class: 'etichetta' }, 'Data'), giorno),
         h('div', { class: 'campo-gruppo' }, h('span', { class: 'etichetta' }, 'Che cos\'è'), famiglie),
         cartellaBox,
         letto,
@@ -677,34 +683,6 @@
     caricaTesto();
     return ctl;
   };
-
-  function apriAggiungiData(m) {
-    A.apriFoglio({
-      titolo: 'Aggiungi data',
-      corpo: (c, ctl) => {
-        let tipo = 'scritta';
-        const seg = h('div', { class: 'segmenti', stile: { '--n': '2' } });
-        const dis = () => svuota(seg, [['scritta', 'Verifica scritta'], ['orale', 'Interrogazione']].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': tipo === k ? 'true' : 'false', onclick: () => { tipo = k; dis(); } }, n)));
-        seg.style.setProperty('--n', '2');
-        dis();
-        const arg = h('input', { class: 'campo', maxlength: '120', placeholder: 'Per esempio L\'Impero romano', 'data-fuoco': true });
-        const data = h('input', { class: 'campo', type: 'date', value: L.iso(new Date(Date.now() + 2 * 86400000)) });
-        const esito = h('div');
-        const salva = h('button', { type: 'button', class: 'pulsante pieno largo' }, 'Aggiungi');
-        salva.addEventListener('click', async () => {
-          if (!data.value) { svuota(esito, A.messaggio('errore', 'Scegli il giorno.')); return; }
-          salva.disabled = true;
-          const r = await A.api.post('/server/api/materie/' + m.id + '/eventi', { tipo, argomento: arg.value.trim(), data: data.value });
-          salva.disabled = false;
-          if (!r.ok) { svuota(esito, A.messaggio('errore', r.errore)); return; }
-          ctl.chiudi();
-          if (S.aggiornaPagina) S.aggiornaPagina();
-        });
-        svuota(c, seg, h('label', { class: 'campo-gruppo' }, h('span', { class: 'etichetta' }, 'Argomento'), arg),
-          h('label', { class: 'campo-gruppo' }, h('span', { class: 'etichetta' }, 'Quando'), data), esito, salva);
-      },
-    });
-  }
 
   // ================================================================== Aggiungi materiale (§5) e file
 
@@ -837,6 +815,7 @@
     if (sopra && sopra.riceviFile) { sopra.riceviFile(file); return; }
     const v = S.rotta.vista;
     // §46: nei dettagli di Cosa chiede il prof si trascinano le verifiche corrette.
+    if (v === 'racconta' && A.fileRacconto) { A.fileRacconto(file); return; }
     if (v === 'prof' && A.materiaDi(S.rotta.id)) { A.flussoFile(file, { materia: A.materiaDi(S.rotta.id), tipo: 'verifica' }); return; }
     if ((v === 'materia' || v === 'scheda') && A.materiaDi(S.rotta.id)) { A.flussoFile(file, { materia: A.materiaDi(S.rotta.id) }); return; }
     // Nella pagina di una cartella i file vanno in quella cartella (si può cambiare nel foglio).
@@ -1294,102 +1273,5 @@
       gruppo('Aggiornamenti', rigaAgg),
       gruppo('Informazioni', voce('Lectio ' + (mot.versione || '1.0.0') + ' per il computer', 'Carattere Figtree, licenza SIL Open Font License.')));
     A.mostraTetto(); // arrivati dalla riga della spesa: il campo del tetto in vista e selezionato
-  };
-
-  // ================================================================== Com'è andata (§8)
-
-  A.pagine.racconta = async function (box, rotta, vivo) {
-    const pag = h('div', { class: 'pagina' }, A.segnaposto(4));
-    svuota(box, pag);
-    const re = await A.api.get('/server/api/eventi?da=' + L.iso(new Date(Date.now() - 60 * 86400000)));
-    if (!vivo()) return;
-    const ev = re.ok ? (re.dati || []).find((e) => e.id === rotta.id) : null;
-    if (!ev) { svuota(pag, re.ok ? A.messaggio('errore', 'Questa verifica non c\'è più.') : A.erroreConRiprova(re, () => A.disegna())); return; }
-    if (!S.materie) await A.caricaMaterie();
-    const m = A.materiaDi(ev.materia_id) || { nome: '', colore: 'ambra', id: ev.materia_id };
-    // 1.3.13: da spuntare c'è quello che Lectio aveva preparato: domande della lezione o della simulata, parti dello schema.
-    const rp = await A.api.get('/server/api/eventi/' + ev.id + '/previste');
-    if (!vivo()) return;
-    if (!rp.ok) { svuota(pag, A.erroreConRiprova(rp, () => A.disegna())); return; }
-    const gruppi = ((rp.dati && rp.dati.gruppi) || []).filter((g) => (g.voci || []).length);
-    // 1.5.2: dalle verifiche di prova arrivano gli argomenti (il prof non ripete gli esercizi), come le parti dello schema.
-    const soloArgomenti = gruppi.length > 0 && gruppi.every((g) => g.fonte !== 'lezione');
-    const NOMI = { lezione: 'Le domande della lezione', simulata: 'Gli argomenti delle verifiche di prova', schema: 'Le parti dello schema' };
-    const USCITA = { simulata: 'È uscito' };
-    const cosa = ev.tipo === 'orale' ? 'l\'interrogazione' : 'la verifica';
-    const uscite = new Set();
-    // 1.5.2: le domande che Lectio non proponeva si aggiungono una alla volta e restano in elenco (si possono togliere).
-    const altreTesti = [];
-    const elencoAltre = h('div', { class: 'elenco altre-domande', hidden: true });
-    const altre = h('input', { class: 'campo', id: 'altre-domande', type: 'text', maxlength: '300', autocomplete: 'off', placeholder: 'Scrivi una domanda che ti ha fatto' });
-    const aggiungi = h('button', { type: 'button', class: 'pulsante tenue', 'data-azione': 'aggiungi-domanda' }, 'Aggiungi');
-    function disegnaAltre() {
-      svuota(elencoAltre, altreTesti.map((t, i) => h('div', { class: 'riga' },
-        h('span', { class: 'testi' }, h('span', { class: 'forte', stile: { fontSize: '15px' } }, t)),
-        h('button', { type: 'button', class: 'tondo togli-domanda', 'aria-label': 'Togli', title: 'Togli', 'data-azione': 'togli-domanda', onclick: () => { altreTesti.splice(i, 1); disegnaAltre(); } }, icona('chiudi')))));
-      elencoAltre.hidden = !altreTesti.length;
-    }
-    function aggiungiAltre(testo) {
-      for (const r of String(testo || '').split(/\r?\n/)) if (r.trim()) altreTesti.push(r.trim().replace(/\s+/g, ' '));
-      disegnaAltre();
-    }
-    aggiungi.addEventListener('click', () => { aggiungiAltre(altre.value); altre.value = ''; altre.focus(); });
-    altre.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aggiungi.click(); } });
-    // Più righe incollate insieme diventano più domande.
-    altre.addEventListener('paste', (e) => {
-      const t = e.clipboardData ? e.clipboardData.getData('text') : '';
-      if (/\n/.test(t.trim())) { e.preventDefault(); aggiungiAltre(t); }
-    });
-    // Il giorno della verifica il voto non c'è ancora: il campo compare dal giorno dopo, e resta facoltativo.
-    const voto = ev.data < L.iso() ? h('input', { class: 'campo', id: 'voto', maxlength: '10', stile: { width: '140px' } }) : null;
-    const esito = h('div');
-    const salva = h('button', { type: 'button', class: 'pulsante pieno', 'data-azione': 'salva-esito' }, 'Salva');
-    salva.addEventListener('click', async () => {
-      salva.disabled = true;
-      // Anche la domanda scritta e non ancora aggiunta conta.
-      const tutte = altreTesti.concat(altre.value.trim() ? [altre.value.trim()] : []);
-      const r = await A.api.post('/server/api/eventi/' + ev.id + '/esito', { voci_uscite: Array.from(uscite), altre_domande: tutte.join('\n'), voto: voto ? voto.value.trim() || null : null });
-      salva.disabled = false;
-      if (!r.ok) { svuota(esito, A.messaggio('errore', r.errore)); return; }
-      risultato(r.dati || {});
-    });
-    function risultato(d) {
-      const giro = 2 * Math.PI * 58;
-      const pieno = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      const fondo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      for (const c of [fondo, pieno]) { c.setAttribute('cx', '70'); c.setAttribute('cy', '70'); c.setAttribute('r', '58'); }
-      fondo.setAttribute('class', 'fondo-anello');
-      pieno.setAttribute('class', 'pieno-anello');
-      pieno.setAttribute('stroke-dasharray', String(giro));
-      pieno.setAttribute('stroke-dashoffset', String(giro));
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 140 140');
-      svg.append(fondo, pieno);
-      const pct = d.totale_vere ? d.previste_uscite / d.totale_vere : 0;
-      requestAnimationFrame(() => requestAnimationFrame(() => pieno.setAttribute('stroke-dashoffset', String(giro * (1 - pct)))));
-      svuota(pag,
-        h('h1', { class: 'titolo-pagina' }, 'Com\'è andata ' + cosa + ' di ' + m.nome + '?'),
-        h('div', { class: 'scheda rilievo', stile: { alignItems: 'center', textAlign: 'center', maxWidth: '520px' } },
-          // Senza niente da spuntare non c'è un "0 di 3 previste" da mostrare.
-          gruppi.length ? h('div', { class: 'anello' }, svg, h('div', { class: 'numero' }, (d.previste_uscite || 0) + ' di ' + (d.totale_vere || 0), h('span', null, soloArgomenti ? 'argomenti previsti' : 'domande previste'))) : null,
-          h('p', { class: 'forte' }, 'Ho aggiornato la scheda del prof.'),
-          h('button', { type: 'button', class: 'pulsante tenue', onclick: () => { A.vai('#materia/' + m.id + '/prof'); setTimeout(() => { const mm = A.materiaDi(m.id); if (mm) A.apriAggiungi(mm, { tipo: 'verifica' }); }, 120); } }, 'Carica la verifica corretta')));
-    }
-    svuota(pag,
-      h('div', { class: 'testa-pagina' }, h('div', null, h('h1', { class: 'titolo-pagina' }, 'Com\'è andata ' + cosa + ' di ' + m.nome + '?'), h('span', { class: 'sottotitolo' }, L.dataLunga(ev.data)))),
-      gruppi.map((g) => h('div', { class: 'sezione' }, h('span', { class: 'etichetta' }, NOMI[g.fonte] || 'Preparato da Lectio'),
-        h('div', { class: 'elenco domande-esito', 'data-fonte': g.fonte }, g.voci.map((v) => {
-          const id = 'uscita-' + String(v.chiave).replace(/[^a-z0-9]+/gi, '-');
-          const input = h('input', { type: 'checkbox', id, onchange: () => { if (input.checked) uscite.add(v.chiave); else uscite.delete(v.chiave); } });
-          return h('label', { class: 'riga interruttore', for: id }, h('span', { class: 'testi' }, h('span', { class: 'forte', stile: { fontSize: '15px' } }, v.testo), h('span', { class: 'secondario' }, USCITA[g.fonte] || 'È uscita')), input, h('span', { class: 'binario', 'aria-hidden': 'true' }));
-        })))),
-      h('div', { class: 'su-fondo', stile: { display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '640px' } },
-        h('div', { class: 'sezione' },
-          h('label', { class: 'etichetta', for: 'altre-domande' }, gruppi.length ? 'Domande in più' : 'Le domande uscite'),
-          elencoAltre,
-          h('div', { class: 'aggiungi-domanda' }, altre, aggiungi)),
-        voto ? h('label', { class: 'campo-gruppo', for: 'voto' }, h('span', { class: 'etichetta' }, 'Voto'), voto) : null),
-      esito,
-      h('div', null, salva));
   };
 })();

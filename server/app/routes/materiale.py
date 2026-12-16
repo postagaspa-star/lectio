@@ -270,7 +270,7 @@ def metti_in_cartella(conn: sqlite3.Connection, materia_id: int, materiali: list
 @router.patch("/materiale/{materiale_id}")
 def cambia(materiale_id: int, corpo: MaterialePatch, conn: sqlite3.Connection = Depends(get_conn),
            s: Servizi = Depends(servizi)):
-    """Contratto 16.3: titolo e tipo. Un titolo scritto qui è di Andrea: Lectio non lo tocca più."""
+    """Contratto 16.3: titolo, tipo e (1.6.6) data. Un titolo scritto qui è di Andrea: Lectio non lo tocca più."""
     with db.transazione(conn):
         r = trova_materiale(conn, materiale_id)
         if corpo.titolo is not None and corpo.titolo != r["titolo"]:
@@ -283,6 +283,8 @@ def cambia(materiale_id: int, corpo: MaterialePatch, conn: sqlite3.Connection = 
             conn.execute("DELETE FROM pezzi WHERE materiale_id = ?", (materiale_id,))  # cambia la priorità
             if r["stato"] == "pronto" and (corpo.tipo in DEL_PROF or r["tipo"] in DEL_PROF):
                 schede.segna_da_aggiornare(conn, r["materia_id"])
+        if corpo.data is not None:
+            conn.execute("UPDATE materiali SET data = ? WHERE id = ?", (corpo.data, materiale_id))
         if "cartella_id" in corpo.model_fields_set:
             # Contratto 27: spostato da Andrea (anche fuori dalle cartelle): Lectio non lo sposta più.
             metti_in_cartella(conn, r["materia_id"], [materiale_id], corpo.cartella_id)
