@@ -1901,7 +1901,8 @@ sul telefono non vanno ("computer", "clic") e agganciano poche righe. Li mette i
 - **Verifica:** tempo, Domande e Consegna sempre in alto; la barra della matematica sopra la tastiera; **Scatta una foto**
   accanto a Foto o file.
 - **Domande della lezione:** la scheda resta intera sopra la tastiera. A schermo spento il tasto play ripete la domanda
-  (o la salta, se la lezione ha le domande saltabili), come i tasti multimediali sul PC.
+  (o la salta, se la lezione ha le domande saltabili), come i tasti multimediali sul PC. Doppio tocco degli auricolari
+  (o "successivo") +30, "precedente" -15.
 - **Niente "hover"** e la tastiera si apre quando si tocca un campo, non quando si apre un foglio. Quello che sul PC dice il
   suggerimento del mouse (perché un pulsante è spento) lo dice un tocco.
 - **Notifiche:** il permesso si chiede una volta, finita la visita guidata.

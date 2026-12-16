@@ -5,7 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
+import android.view.ViewConfiguration
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -83,6 +86,9 @@ class ServizioLettore : MediaSessionService() {
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailablePlayerCommands(comandi).build()
                 }
+
+                override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean =
+                    tastoAuricolari(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java))
             })
             .build()
         setMediaNotificationProvider(
@@ -152,6 +158,39 @@ class ServizioLettore : MediaSessionService() {
         exo.stop()
         exo.clearMediaItems()
         stopSelf()
+    }
+
+    // --- Tasti degli auricolari ---------------------------------------------------------------------------
+
+    private var toccoInAttesa = false
+    private val unTocco = Runnable {
+        toccoInAttesa = false
+        js("window.lectioTasto&&window.lectioTasto('play')")
+    }
+
+    /**
+     * "Successivo" e "precedente" (il doppio tocco di quasi tutti gli auricolari) saltano di +30 e -15, come sul computer.
+     * Il tasto unico degli auricolari col filo: un tocco play/pausa, due avanti. false = ci pensa media3.
+     */
+    private fun tastoAuricolari(tasto: KeyEvent?): Boolean {
+        val azione = when (tasto?.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> "avanti"
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> "indietro"
+            KeyEvent.KEYCODE_HEADSETHOOK -> null
+            else -> return false
+        }
+        if (tasto.action != KeyEvent.ACTION_DOWN || tasto.repeatCount > 0) return true
+        if (azione != null) {
+            js("window.lectioTasto&&window.lectioTasto('$azione')")
+        } else if (toccoInAttesa) {
+            toccoInAttesa = false
+            principale.removeCallbacks(unTocco)
+            js("window.lectioTasto&&window.lectioTasto('avanti')")
+        } else {
+            toccoInAttesa = true
+            principale.postDelayed(unTocco, ViewConfiguration.getDoubleTapTimeout().toLong())
+        }
+        return true
     }
 
     // --- Alla pagina ----------------------------------------------------------------------------------
