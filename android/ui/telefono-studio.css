@@ -107,6 +107,8 @@
 .telefono .sch-tabella:not(.quattro) :is(th, td):first-child { padding-left: 0; }
 .telefono .sch-foto img { max-height: 300px; }
 .telefono .sch-foto .sopra-foto { opacity: 1; }
+.telefono .puntini-disegno { width: 44px; height: 44px; margin: -10px -10px -10px 0; opacity: 1; }
+.telefono .sch-disegno { padding: 14px; }
 .telefono .puntini-foto { width: 44px; height: 44px; }
 .telefono .sch-fine { padding: 16px; }
 .telefono .sch-fine .pulsante { flex-shrink: 0; }

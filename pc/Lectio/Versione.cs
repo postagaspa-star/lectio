@@ -6,6 +6,6 @@ namespace Lectio;
 /// </summary>
 public static class Versione
 {
-    public const string Nome = "1.7.1";
-    public const int Codice = 29;
+    public const string Nome = "1.8.0";
+    public const int Codice = 30;
 }

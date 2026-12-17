@@ -495,8 +495,13 @@ class Cassa:
         aggiunte = max(1, sezioni // 4) * (per_sezione + rilettura)  # le parti a cui il controllo aggiunge qualcosa
         tabella = self.prezzi.costo_testo(modello_parti, int(parole * sezioni * 8 / t) + 1500, 1200)
         foto = (immagini * 2 + 3) * self.prezzi.costo_testo(modello_piano, 1800, 80)
+        foto += self.stima_disegni(modello_piano, int(parole * sezioni * 8 / t))
         return (mappa + piano + sezioni * (per_sezione + rilettura) * 1.5 + copertura + aggiunte + tabella + foto
                 + self.stima_cartine(cartine, modello_piano))
+
+    def stima_disegni(self, modello: str, token_parti: int) -> float:
+        """Una richiesta che legge le parti, con le foto di tre pagine, e a volte una correzione (1.12.0)."""
+        return 1.5 * self.prezzi.costo_testo(modello, token_parti + 12_000, 4000)
 
     def stima_cartine(self, quante: int, modello_piano: str) -> float:
         """La scelta di quali servono, poi per ognuna l'elenco dei file e uno o due sguardi a quattro cartine insieme."""

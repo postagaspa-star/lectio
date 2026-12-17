@@ -19,7 +19,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import ai, cartine, clock, controllo, db, immagini, lampo, memoria, prompt_studio, regole, stile
+from . import ai, cartine, clock, controllo, db, disegni, immagini, lampo, memoria, prompt_studio, regole, stile
 from . import scheda as schede
 from .cartella import Cartella
 from .lezione import Annullata, ErroreLezione
@@ -215,7 +215,7 @@ def _lista(v) -> list:
 
 
 def _formula(v) -> str:
-    return stile.formule_in_testo(" ".join(str(v or "").split()))
+    return disegni.senza_caratteri(stile.formule_in_testo(" ".join(str(v or "").split())))
 
 
 def _vocabolario(lettura: dict, altro: tuple = ()) -> set[str]:
@@ -479,15 +479,18 @@ def testo_di(sezioni: list[dict]) -> str:
     return "\n".join(parti)
 
 
-def testo_a_righe(s: dict) -> str:
+def testo_a_righe(s: dict, con_disegni: bool = False) -> str:
     """Una parte come la legge una persona, blocco per blocco (per il piano e il controllo delle modifiche, 1.8.0). Nelle
     tabelle ogni casella porta il nome della sua colonna: senza, «Bianchi | Neri» spariva e il riassunto di Storia dava ai
-    ghibellini quello che lo schema diceva dei guelfi neri (16/12/2026)."""
+    ghibellini quello che lo schema diceva dei guelfi neri (16/12/2026). I disegni ripetono il testo: si dicono solo a chi deve
+    decidere una modifica (`con_disegni`)."""
     righe = [f"{c.get('nome')}: {c.get('valore')}" for c in s.get("campi") or []]
     for b in s.get("blocchi") or []:
         tipo, titolo = b.get("tipo"), b.get("titolo") or b.get("termine")
         testa = f"[{titolo}] " if titolo else ""
-        if tipo == "immagine":
+        if tipo == "disegno" and con_disegni:
+            righe.append(f"[Disegno {b.get('n')}: {titolo}] {disegni.a_parole(b)}")
+        if tipo in ("immagine", "disegno"):
             continue
         if b.get("voci"):
             righe += [testa.strip()] * bool(titolo) + [f"- {v}" for v in b["voci"]]
@@ -786,8 +789,25 @@ class PreparazioneSchema:
                 if f["soggetto"].casefold() not in cercati]
 
     def _immagini(self) -> None:
+        self._disegni()
         self._foto()
         self._cartine()
+
+    def _disegni(self) -> None:
+        """I disegni (1.12.0): il modello rilegge le parti già scritte e propone quelli che spiegano meglio delle parole."""
+        if self.c.leggi("disegni.json") is not None:
+            return
+        massimo, fatti, avvisi = disegni.quanti(self.riga["livello"], self.riga["indicazioni"]), [], []
+        if massimo and self.ctx.testo.a_pagamento:
+            self.avanza("immagini", frase="Preparo i disegni")
+            lettura, piano = self.c.leggi("lettura.json"), self.c.leggi("piano.json")
+            sezioni = self._scritte(piano, bool((self.c.leggi("copertura.json") or {}).get("extra")))
+            parti = [{"n": n, "titolo": s["titolo"], "blocchi": s["blocchi"]} for n, s in enumerate(sezioni, start=1)]
+            with db.aperta(self.ctx.settings.db_path) as conn:
+                foto = disegni.foto_pagine(conn, self.ctx.settings.dati_dir, lettura["brani"])
+            fatti, avvisi = disegni.proponi(self._chiedi_cartine, argomento=lettura["argomento"], materia=self.riga["materia_nome"], sezioni=parti,
+                                    massimo=massimo, indicazioni=self.riga["indicazioni"], brani=lettura["brani"], foto=foto)
+        self.c.scrivi("disegni.json", {"fatti": fatti, "avvisi": avvisi})
 
     def _foto(self) -> None:
         stato = self.c.leggi("immagini.json") or {"foto": [], "candidati": None, "avvisi": []}
@@ -888,6 +908,12 @@ class PreparazioneSchema:
         sezioni = self._scritte(piano, bool(copertura.get("extra")))
         if copertura.get("tabella"):
             sezioni.append(copertura["tabella"])
+        # I disegni per primi: il loro posto ("dopo") conta i blocchi di testo. Dall'ultimo, così i posti non si spostano.
+        suoi = self.c.leggi("disegni.json") or {"fatti": [], "avvisi": []}
+        numerati = list(enumerate(sorted(suoi["fatti"], key=lambda d: (d["sezione"], d["dopo"])), start=1))
+        for n, d in reversed(numerati):
+            if 1 <= d["sezione"] <= len(sezioni):
+                sezioni[d["sezione"] - 1]["blocchi"].insert(d["dopo"], disegni.blocco(n, d["pulito"], d["fonti"]))
         gia_messe: dict[int, int] = {}
         for f in foto["foto"]:
             indice = max(0, min(len(sezioni) - 1, f["sezione"] - 1))
@@ -911,7 +937,7 @@ class PreparazioneSchema:
                                  for n, s in enumerate(sezioni, start=1)],
                      "fonti": usate,
                      "copertura": {k: copertura[k] for k in ("concetti", "coperti", "mancanti")},
-                     "avvisi": foto.get("avvisi") or []}
+                     "avvisi": (foto.get("avvisi") or []) + suoi["avvisi"]}
         nota = "Schema di prova: testo preso pari pari dai documenti. Serve la chiave Mistral per quello vero." if not self.ctx.testo.a_pagamento else None
         materia_id = self.riga["materia_id"]
         with db.aperta(self.ctx.settings.db_path) as conn, db.transazione(conn):
@@ -970,7 +996,7 @@ def per_api(r: sqlite3.Row, completo: bool = False) -> dict:
         "materiali": json.loads(r["materiali"] or "[]"), "stato": r["stato"], "fase": r["fase"], "fatto": r["fatto"], "totale": r["totale"],
         "frase": r["frase"], "errore": r["errore"], "nota": r["nota"], "stima_eur": r["stima_eur"], "creato_il": clock.per_utente(r["creato_il"]),
         "pronto_il": clock.per_utente(r["pronto_il"]) if r["pronto_il"] else None, "carte": r["carte"],
-        "contenuto": json.loads(r["contenuto"]) if completo and r["contenuto"] else None,
+        "contenuto": disegni.con_tavole(json.loads(r["contenuto"])) if completo and r["contenuto"] else None,
     }
 
 
@@ -1054,6 +1080,18 @@ def togli_foto(ctx, conn: sqlite3.Connection, riga: sqlite3.Row, n: int) -> bool
     except OSError:
         pass
     return True
+
+
+def togli_disegno(conn: sqlite3.Connection, riga: sqlite3.Row, n: int) -> bool:
+    contenuto = json.loads(riga["contenuto"] or "{}")
+    trovato = False
+    for s in contenuto.get("sezioni") or []:
+        rimasti = [b for b in s["blocchi"] if not (b.get("tipo") == "disegno" and b.get("n") == n)]
+        trovato = trovato or len(rimasti) != len(s["blocchi"])
+        s["blocchi"] = rimasti
+    if trovato:
+        _salva_contenuto(conn, riga["id"], contenuto)
+    return trovato
 
 
 def cancella_file(dati_dir: str, schema_id: int) -> None:

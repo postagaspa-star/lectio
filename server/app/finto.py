@@ -343,6 +343,17 @@ class TestoFinto:
     def _schema_immagini(self, d: dict) -> dict:
         return {"immagini": []}
 
+    def _schema_disegni(self, d: dict) -> dict:
+        return {"disegni": []}
+
+    def _schema_disegno(self, d: dict) -> dict:
+        """In prova il disegno c'è ma dice solo i titoletti della parte."""
+        voci = [str(b.get("titolo") or b.get("termine") or "") for b in d["parte"]["blocchi"]]
+        voci = list(dict.fromkeys(v[:48] for v in voci if v))[:5]
+        voci += [x for x in ("Primo punto", "Secondo punto") if len(voci) < 2][: max(0, 2 - len(voci))]
+        return {"disegno": {"titolo": "Disegno di prova", "didascalia": None, "forma": "albero",
+                            "radice": {"testo": d["parte"]["titolo"][:48], "figli": [{"testo": v, "figli": []} for v in voci]}}, "dopo": None, "fonti": []}
+
     def _cartine_scelta(self, d: dict) -> dict:
         return {"cartine": []}
 

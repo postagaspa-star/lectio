@@ -353,8 +353,9 @@ test('schema: Correggi a mano manda solo i testi (voci una per riga) e torna in 
   await p.aspetta(() => p.q('[data-barra="correggi"]'));
   assert.match(p.q('[data-barra="correggi"]').textContent, /Stai correggendo a mano/);
   // Niente indice, Non ho capito, fonti, menu delle foto, Ascolta questa parte, Modifica.
-  for (const sel of ['.sch-indice', '[data-azione="non-ho-capito"]', '[data-segno="fonte"]', '.puntini-foto', '[data-azione="ascolta-parte"]', '[data-azione="modifica"]', '.sch-pillola-indice']) assert.equal(p.q(sel), null, sel);
+  for (const sel of ['.sch-indice', '[data-azione="non-ho-capito"]', '[data-segno="fonte"]', '.puntini-foto', '.puntini-disegno', '[data-azione="ascolta-parte"]', '[data-azione="modifica"]', '.sch-pillola-indice']) assert.equal(p.q(sel), null, sel);
   assert.ok(p.q('[data-correggi="schema"] [data-foto], [data-correggi="schema"] .sch-foto img'), 'le foto restano, solo da guardare');
+  assert.ok(p.q('[data-correggi="schema"] .sch-disegno svg'), 'anche i disegni');
   const campi = p.tutti('.mod-correggi-campo');
   assert.ok(campi.length > 20);
   // Il grassetto si vede come **parola**.
@@ -375,7 +376,11 @@ test('schema: Correggi a mano manda solo i testi (voci una per riga) e torna in 
   assert.deepEqual(corpo.contenuto.sezioni.map((z) => z.blocchi.map((b) => b.tipo)), prima.sezioni.map((z) => z.blocchi.map((b) => b.tipo)));
   assert.deepEqual(corpo.contenuto.fonti, prima.fonti);
   assert.deepEqual(corpo.contenuto.sezioni[0].blocchi[2], prima.sezioni[0].blocchi[2], 'la foto com\'era');
-  assert.deepEqual(corpo.contenuto.sezioni[1].blocchi[2], prima.sezioni[1].blocchi[2], 'il blocco sconosciuto com\'era');
+  // Il disegno si vede anche mentre si corregge; si mandano titolo, didascalia e dati, le tavole le rifà il server (§51).
+  const { tavole, parole, ...disegno } = prima.sezioni[1].blocchi[2];
+  assert.ok(tavole.larga && parole);
+  assert.deepEqual(corpo.contenuto.sezioni[1].blocchi[2], disegno, 'il disegno com\'era, senza tavole');
+  assert.deepEqual(corpo.contenuto.sezioni[1].blocchi[3], prima.sezioni[1].blocchi[3], 'il blocco sconosciuto com\'era');
   await p.aspetta(() => !p.q('[data-barra="correggi"]') && p.q('.sch-parte'));
   assert.match(p.q('#avvisi').textContent, /Salvato\. Se serve, Torna a prima è nel menu\./);
   assert.match(p.q('.sch-parte[data-parte="1"]').textContent, /Nel 27 a\.C\./);

@@ -1945,3 +1945,18 @@ La sezione mostra tutte le verifiche e le interrogazioni del primo giorno che ne
 passa al giorno dopo): una scheda ognuna, uguale a prima, con la sua materia, il suo schema o la sua lezione e il suo pulsante.
 Con più di una l'etichetta diventa **Le prossime** e, sul PC, **Più avanti** passa nella colonna di destra, perché quella di
 sinistra è già piena. Più avanti parte dal giorno seguente. La visita guidata indica la prima scheda.
+
+## 51. I disegni negli schemi (PC 1.8.0, app 2.2.0)
+
+Richiesta di Andrea (17/12): "che da ora in poi Lectio possa creare degli schemi in modo autonomo e nativo all'interno di se stesso,
+e che siano anche ben fatti".
+
+Un disegno è un blocco come gli altri: titolo piccolo, figura, una o due frasi che dicono che cosa guardare, fonte. La figura sta su
+un riquadro color `--fondo-blocco` con il raggio dei blocchi; riquadri chiari, frecce grigie, un solo colore acceso (quello della
+materia) per la curva, i nodi importanti e i numeri. Le misure arrivano dal server in due tavole: `larga` (640) da 540 px in su,
+`stretta` (340) sul telefono, così le scritte restano sempre da 12 px in su e non si rimpicciolisce niente. Il colore lo mette il
+tema (classi `.dis-*`), quindi chiaro e scuro sono la stessa figura.
+
+I tre puntini stanno accanto al titolo, mai sopra la figura (coprirebbero una scritta): **Modifica il disegno** apre Modifica con la
+parte già scelta e "Nel disegno «…» " già scritto; **Togli il disegno** chiede conferma sotto. In Correggi a mano si cambiano titolo
+e didascalia. Toccando il disegno si può usare Non ho capito.

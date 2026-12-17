@@ -227,6 +227,39 @@ test('lettura dello schema: tutti i blocchi, grassetto vero, fonti, indice, nien
   await p.aspetta(() => p.q('.capito-fonte') || p.s.chiamate('GET', '/server/api/materiale/').length === 1);
 });
 
+test('disegni §51: due tavole, descrizione a voce, Modifica con il nome già scritto, Togli chiede conferma', opz, async () => {
+  const p = await apri('#schema/3');
+  await p.aspetta(() => p.q('.sch-parte'));
+  const blocco = p.q('[data-parte="2"] .sch-blocco[data-tipo="disegno"]');
+  assert.equal(blocco.querySelector('.sch-titolo-piccolo').textContent, 'Come Tiberio perde Roma');
+  const figura = blocco.querySelector('.sch-disegno');
+  assert.equal(figura.getAttribute('role'), 'img');
+  assert.match(figura.getAttribute('aria-label'), /Non si fida del senato → Si ritira a Capri/);
+  assert.deepEqual([...figura.querySelectorAll('svg')].map((x) => x.getAttribute('class')), ['dis-tavola dis-larga', 'dis-tavola dis-stretta']);
+  assert.match(figura.querySelector('.dis-larga').textContent, /Teme le congiure/);
+  assert.match(blocco.querySelector('.sch-disegno-sotto').textContent, /il potere passa a Seiano/);
+  // Modifica il disegno: la parte è scelta e il nome del disegno è già nella richiesta.
+  p.clic(blocco.querySelector('.sch-disegno-testa .puntini-disegno'));
+  p.clic(await p.aspetta(() => p.q('[data-azione="modifica-disegno"]')));
+  const campo = await p.aspetta(() => p.q('[data-campo="richiesta"]'));
+  assert.equal(campo.value, 'Nel disegno «Come Tiberio perde Roma» ');
+  p.clic(p.q('.finestra-modifica [data-azione="chiudi"], .finestra-modifica .chiudi, .finestra-modifica [aria-label="Chiudi"]'));
+  await p.aspetta(() => !p.q('.finestra-modifica'));
+  // Togli: prima la conferma, poi sparisce solo lui.
+  p.clic(blocco.querySelector('.puntini-disegno'));
+  p.clic(await p.aspetta(() => p.q('[data-azione="togli-disegno"]')));
+  p.clic(await p.aspetta(() => blocco.querySelector('[data-azione="togli-disegno-si"]')));
+  await p.aspetta(() => p.s.chiamate('DELETE', '/server/api/schemi/3/disegni/1').length === 1);
+  await p.aspetta(() => !p.q('[data-parte="2"] .sch-blocco[data-tipo="disegno"]'));
+  assert.ok(p.q('[data-parte="4"] .sch-disegno'), 'l\'altro disegno resta');
+});
+
+test('disegni §51: senza tavole il blocco non si vede, "Non ho capito" manda le parole del disegno', () => {
+  const b = { tipo: 'disegno', n: 1, titolo: 'Curva', didascalia: 'Sale.', disegno: { forma: 'curve' }, parole: 'In orizzontale N. Sale.' };
+  assert.deepEqual(L.blocchiNoti({ blocchi: [b] }).length, 1);
+  assert.equal(L.passaggioDelBlocco(b), 'Curva\nIn orizzontale N. Sale.');
+});
+
 test('schema 1.5.3: le foto mancanti sono una riga a parte, non "Non ho trovato tutto" con Aggiungi materiale', opz, async () => {
   // Con i punti mancanti: il riquadro arancione resta per quelli, la riga delle foto sta fuori.
   const p = await apri('#schema/3');

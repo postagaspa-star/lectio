@@ -1207,9 +1207,9 @@
     { etichetta: 'Segui il prof', frase: 'Dai più spazio a quello che il prof chiede di solito.' },
   ];
   /** Contratto §18: i blocchi che le app sanno disegnare. Gli altri si saltano. */
-  const TIPI_BLOCCO = ['paragrafo', 'punti', 'passaggi', 'definizione', 'tabella', 'prof', 'immagine'];
+  const TIPI_BLOCCO = ['paragrafo', 'punti', 'passaggi', 'definizione', 'tabella', 'prof', 'immagine', 'disegno'];
   /** §33.5: i blocchi con "Non ho capito". */
-  const BLOCCHI_CHIARIBILI = ['paragrafo', 'punti', 'passaggi', 'definizione', 'prof'];
+  const BLOCCHI_CHIARIBILI = ['paragrafo', 'punti', 'passaggi', 'definizione', 'prof', 'disegno'];
 
   /**
    * "Il **Discobolo** è…" → [{ t: 'Il ', forte: false }, { t: 'Discobolo', forte: true }, { t: ' è…', forte: false }].
@@ -1244,6 +1244,7 @@
   function passaggioDelBlocco(b) {
     if (!b) return '';
     if (b.tipo === 'punti' || b.tipo === 'passaggi') return (b.voci || []).map(senzaGrassetto).join('\n');
+    if (b.tipo === 'disegno') return [b.titolo, b.parole || b.didascalia].filter(Boolean).map(senzaGrassetto).join('\n');
     if (b.tipo === 'definizione') return senzaGrassetto(b.termine) + ': ' + senzaGrassetto(b.testo);
     return senzaGrassetto(b.testo);
   }
@@ -2093,7 +2094,7 @@
   /**
    * §44.4 / contratto §28.4 Il contenuto dello schema da mandare dopo la correzione a mano: dal `corretto` si prendono
    * SOLO i testi (titoli delle parti, valori dei campi, e nei blocchi titolo, testo, termine, voci, intestazione, righe,
-   * didascalia); tipi, ordine, numeri, foto, crediti e fonti restano quelli di `originale`. Un testo che nell'originale
+   * didascalia); tipi, ordine, numeri, foto, disegni, crediti e fonti restano quelli di `originale`. Un testo che nell'originale
    * non c'era (titolo null) non si aggiunge. Le voci vuote si tolgono; i blocchi rimasti vuoti li toglie il server.
    */
   function contenutoSchemaCorretto(originale, corretto) {
@@ -2109,6 +2110,7 @@
       (s.blocchi || []).forEach((b, j) => {
         const cb = (cs.blocchi || [])[j];
         if (!b || !cb || cb.tipo !== b.tipo) return;
+        if (b.tipo === 'disegno') { delete b.tavole; delete b.parole; } // li rifà il server
         for (const k of ['titolo', 'testo', 'termine', 'didascalia']) {
           if (typeof b[k] === 'string' && typeof cb[k] === 'string') b[k] = pulito(cb[k]);
         }

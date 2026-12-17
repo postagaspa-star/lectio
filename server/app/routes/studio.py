@@ -214,6 +214,14 @@ def togli_foto(schema_id: int, n: int, conn: sqlite3.Connection = Depends(get_co
     return _schema_completo(conn, s, schema_id)
 
 
+@router.delete("/schemi/{schema_id}/disegni/{n}")
+def togli_disegno(schema_id: int, n: int, conn: sqlite3.Connection = Depends(get_conn), s: Servizi = Depends(servizi)):
+    r = trova_schema(conn, schema_id)
+    if not schema_ripasso.togli_disegno(conn, r, n):
+        raise non_trovato("Disegno non trovato.")
+    return _schema_completo(conn, s, schema_id)
+
+
 # --- riassunti ------------------------------------------------------------------------------
 
 

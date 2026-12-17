@@ -19,7 +19,8 @@ Come lavora una modifica con l'AI:
    tolte spariscono e le altre si rinumerano. La nota per lo studente comincia con quello che Lectio ha fatto davvero
    (parti tolte e unite), poi le note del modello.
 5. schemi (1.7.0): foto e cartine nuove non passano dalla riscrittura. Se la richiesta le vuole, il piano lo segna, Lectio le
-   cerca (cartine.py, immagini.py) e le mette nelle parti senza toccare il testo.
+   cerca (cartine.py, immagini.py) e le mette nelle parti senza toccare il testo. Dalla 1.12.0 anche grafici e disegni: il
+   piano dice quali aggiungere, cambiare o togliere, e disegni.py li fa uno per uno leggendo la parte già riscritta.
 Il piano e ogni parte riscritta si salvano subito in /data/modifiche/<id>/: Riprova non li ripaga.
 
 Lezioni: la voce si rifà solo per i capitoli cambiati; quelli uguali si tagliano dall'audio di prima. Le domande uguali
@@ -33,7 +34,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from . import (ai, allegati, cartine, clock, controllo, db, esercizi, lampo, mappe, memoria, misure, prompt, prompt_studio, riassunti,
+from . import (ai, allegati, cartine, clock, controllo, db, disegni, esercizi, lampo, mappe, memoria, misure, prompt, prompt_studio, riassunti,
                schema_ripasso, simulata)
 from . import immagini as foto_libere
 from .audio import PAUSA_CAPITOLI
@@ -43,6 +44,8 @@ from .lezione import (CAPITOLO_FINALE, CAPITOLO_FINALE_INTERROGAZIONE, CAPITOLO_
 from .spesa import arrotonda_su
 
 log = logging.getLogger("uvicorn.error")
+
+FIGURE = ("immagine", "disegno")  # i blocchi che non passano dalla riscrittura: restano dove sono
 
 TIPI = ("lezione", "schema", "riassunto", "simulata", "mappa")
 TABELLE = {"lezione": "lezioni", "schema": "schemi", "riassunto": "riassunti", "simulata": "simulate", "mappa": "mappe"}
@@ -334,7 +337,7 @@ def numero_quadro(contenuto: dict, piano: dict | None) -> int | None:
     ultima = max(contenuto.get("sezioni") or [], key=lambda s: s["n"], default=None)
     if ultima is None:
         return None
-    blocchi = [b for b in ultima["blocchi"] if b.get("tipo") != "immagine"]
+    blocchi = [b for b in ultima["blocchi"] if b.get("tipo") not in FIGURE]
     titolo = ultima.get("titolo_piano") or ultima["titolo"]
     if len(blocchi) != 1 or blocchi[0].get("tipo") != "tabella" or any(x["titolo"] == titolo for x in (piano or {}).get("sezioni") or []):
         return None
@@ -362,16 +365,16 @@ def anni_in_ordine(testo: str) -> str:
 
 
 def rimetti_immagini(prima: dict[int, dict], nuove: dict[int, dict], riscrivi: dict[int, dict]) -> None:
-    """Quando il testo passa da una parte all'altra le immagini lo seguono: ognuna va dopo il blocco che parla di quella
+    """Quando il testo passa da una parte all'altra le immagini e i disegni lo seguono: ognuna va dopo il blocco che parla di quella
     cosa, anche se la parte dov'era non c'è più. `prima` e `nuove`: numero → sezione."""
     for s in nuove.values():
-        s["blocchi"] = [b for b in s["blocchi"] if b.get("tipo") != "immagine"]
+        s["blocchi"] = [b for b in s["blocchi"] if b.get("tipo") not in FIGURE]
     dove = {m: n for n, a in riscrivi.items() for m in a.get("unisci") or []}
     for n in sorted(prima):
         for i, b in enumerate(prima[n]["blocchi"]):
-            if b.get("tipo") != "immagine":
+            if b.get("tipo") not in FIGURE:
                 continue
-            soggetto = str(b.get("didascalia") or "").split(",")[0]
+            soggetto = str(b.get("titolo" if b["tipo"] == "disegno" else "didascalia") or "").split(",")[0]
             possibili = list(dict.fromkeys([x for x in (n, dove.get(n)) if x in nuove] + sorted(nuove)))
             casa = next((x for x in possibili if cartine.citata(nuove[x]["blocchi"], soggetto) is not None), None)
             if casa is not None:
@@ -603,6 +606,8 @@ def stima(s, conn: sqlite3.Connection, tipo: str, r, parti: list[int], file_aggi
         if tipo == "schema" and (cartine.chieste(richiesta) or cartine.foto_chieste(richiesta)):
             costo += s.cassa.stima_cartine(6, st.modello_piano)
             minuti += 3
+        if tipo == "schema" and disegni.chiesti(richiesta):
+            costo += s.cassa.stima_disegni(small, 4_000)
     elif tipo == "mappa":
         schema = conn.execute("SELECT contenuto FROM schemi WHERE id = ?", (r["schema_id"],)).fetchone()
         lunghezza = len(mappe.testo_numerato(json.loads(schema["contenuto"] or "{}"))) if schema else 20_000
@@ -787,9 +792,10 @@ class PreparazioneModifica:
                     "note": []}
             fatto = base
             vuole = cartine.volute({}, self.richiesta) if immagini else {}
-            if any(vuole.values()):  # se il piano non risponde si mettono le immagini e il testo resta com'è
+            figure = disegni.voluti({}, self.richiesta, numeri, scelte, quadro) if immagini else []
+            if any(vuole.values()) or figure:  # se il piano non risponde si mettono le immagini e il testo resta com'è
                 fatto = {"riscrivi": {}, "togli": [], "note": []}
-            if len(numeri) > 1 or self.file or any(vuole.values()):
+            if len(numeri) > 1 or self.file or any(vuole.values()) or figure:
                 self.avanza("scelta", frase="Decido che cosa cambiare")
                 quanto = max(400, min(CARATTERI_PARTE_PIANO, CARATTERI_PIANO // max(1, len(parti))))
                 per_modello = [{"n": p["n"], "titolo": p["titolo"], "testo": p["testo"][:quanto]} for p in parti]
@@ -803,20 +809,25 @@ class PreparazioneModifica:
                         "Modifica · piano", {"numeri": scelte or numeri, "fisse": list(fisse)})
                     pulito = pulisci_piano(o, numeri, scelte, fisse, quadro)
                     vuole = cartine.volute(o, self.richiesta) if immagini else {}
+                    figure = disegni.voluti(o, self.richiesta, numeri, scelte, quadro) if immagini else []
                     if any(vuole.values()):
                         pulito["riscrivi"] = {n: a for n, a in pulito["riscrivi"].items()
                                               if a["unisci"] or not cartine.solo_immagini(a["compito"])}
-                    if pulito["riscrivi"] or pulito["togli"] or any(vuole.values()):
+                    if figure:
+                        pulito["riscrivi"] = {n: a for n, a in pulito["riscrivi"].items() if a["unisci"] or not disegni.solo_disegno(a["compito"])}
+                    if pulito["riscrivi"] or pulito["togli"] or any(vuole.values()) or figure:
                         fatto = pulito
                 except ai.RispostaNonUsabile:
                     pass
             if any(vuole.values()):
                 fatto = {**fatto, "immagini": vuole}
+            if figure:
+                fatto = {**fatto, "disegni": [x for x in figure if x["n"] not in fatto["togli"]]}
             self.c.scrivi("piano-modifica.json", fatto)
         for nota in fatto.get("note") or []:
             self._segna_nota(nota)
         return {"riscrivi": {int(k): v for k, v in fatto["riscrivi"].items()}, "togli": [int(n) for n in fatto["togli"]],
-                "immagini": fatto.get("immagini") or {}, "vuole": fatto.get("vuole"), "controlli": fatto.get("controlli") or [],
+                "immagini": fatto.get("immagini") or {}, "disegni": fatto.get("disegni") or [], "vuole": fatto.get("vuole"), "controlli": fatto.get("controlli") or [],
                 "oltre": fatto.get("oltre") or []}
 
     # --- la rilettura (1.8.0)
@@ -933,7 +944,7 @@ class PreparazioneModifica:
         if nuovi_brani:  # i file aggiunti diventano documenti dello schema (anche per le modifiche dopo)
             lettura = {**lettura, "brani": lettura["brani"] + nuovi_brani}
         sezioni = {s["n"]: s for s in contenuto.get("sezioni") or []}
-        parti = [{"n": n, "titolo": s["titolo"], "testo": schema_ripasso.testo_a_righe(s)} for n, s in sezioni.items()]
+        parti = [{"n": n, "titolo": s["titolo"], "testo": schema_ripasso.testo_a_righe(s, con_disegni=True)} for n, s in sezioni.items()]
         quadro = numero_quadro(contenuto, piano)
         mod = {**self._piano(parti, "uno schema di ripasso", immagini=True, quadro=quadro), "quadro": quadro}
         da_rifare = sorted(mod["riscrivi"])
@@ -961,7 +972,7 @@ class PreparazioneModifica:
                     self.c.scrivi(f"parti/{n:02d}-{giro}.json", fatto)
                 nuove[n] = fatto
 
-        self._ricontrolla(mod, parti, lambda: {n: {"titolo": x["sezione"]["titolo"], "testo": schema_ripasso.testo_a_righe(x["sezione"])}
+        self._ricontrolla(mod, parti, lambda: {n: {"titolo": x["sezione"]["titolo"], "testo": schema_ripasso.testo_a_righe(x["sezione"], True)}
                                                for n, x in nuove.items()}, correggi, "uno schema di ripasso",
                           titola=lambda n, titolo: nuove[n]["sezione"].update(titolo=titolo))
         for x in nuove.values():
@@ -970,8 +981,13 @@ class PreparazioneModifica:
             toccate = {*nuove, *mod["togli"]}
             rimetti_immagini({n: sezioni[n] for n in toccate}, {n: x["sezione"] for n, x in nuove.items()}, mod["riscrivi"])
         aggiunte = self._immagini_nuove(r, sc, lettura, contenuto, mod)
-        if not (nuove or mod["togli"] or aggiunte["trovate"]):
+        disegnati = self._disegni_nuovi(lettura, sezioni, nuove, mod)
+        if not (nuove or mod["togli"] or aggiunte["trovate"] or any(x["ok"] for x in disegnati)):
             self.c.file("immagini.json").unlink(missing_ok=True)  # Riprova le cerca da capo
+            self.c.file("disegni.json").unlink(missing_ok=True)
+            if disegnati:
+                raise ErroreLezione("Il disegno non mi è venuto bene, quindi lo schema è rimasto com'era. Tocca Riprova, oppure scrivi che cosa "
+                                    "deve mostrare.")
             raise ErroreLezione(" ".join(["Non ho trovato immagini adatte, quindi lo schema è rimasto com'era.",
                                           *cartine.avvisi(aggiunte["mancate"])]))
         self.avanza("chiusura", len(da_rifare), len(da_rifare), "Metto insieme lo schema")
@@ -995,7 +1011,9 @@ class PreparazioneModifica:
                     for i in b.get("fonti") or []:
                         if i in per_id:
                             fonti[i] = memoria.fonte(per_id[i])
-            con_immagini = self._metti_immagini(sc, contenuto, aggiunte["trovate"])
+            fonti.update({i: memoria.fonte(per_id[i]) for x in disegnati for i in x.get("fonti") or [] if i in per_id})
+            con_immagini = self._metti_disegni(contenuto, disegnati)
+            con_immagini += self._metti_immagini(sc, contenuto, aggiunte["trovate"])
             # Le parti tolte spariscono (con le loro carte), le altre si rinumerano: le carte seguono il numero nuovo.
             # In ordine crescente il numero nuovo è sempre già libero (è di una parte tolta o già spostata).
             numeri = [s["n"] for s in contenuto["sezioni"]]
@@ -1026,6 +1044,7 @@ class PreparazioneModifica:
             frasi = [frase_fatti(titoli_prima, mod["togli"], mod["riscrivi"]), frase_oltre(titoli_prima, mod["oltre"]),
                      cartine.aggiunte([x["soggetto"] for x in aggiunte["trovate"] if x.get("cartina")],
                                       [x["soggetto"] for x in aggiunte["trovate"] if not x.get("cartina")]),
+                     *disegni.frasi(disegnati),
                      *cartine.avvisi(aggiunte["mancate"])]
             self._chiudi(conn, [mappa[n] for n in {*nuove, *con_immagini} if n in mappa], titolo_di("schema", r),
                          " ".join(x for x in frasi if x) or None)
@@ -1112,6 +1131,64 @@ class PreparazioneModifica:
                 self.c.scrivi("immagini.json", stato)
         return {"trovate": stato["trovate"], "mancate": stato["mancate"]}
 
+    def _disegni_nuovi(self, lettura: dict, sezioni: dict[int, dict], nuove: dict[int, dict], mod: dict) -> list[dict]:
+        """I disegni chiesti con la modifica, uno per uno: [{"n", "azione", "quale", "ok", "titolo", "pulito", "dopo", "fonti"}]. Ognuno si
+        salva subito: un Riprova rifà solo quelli non riusciti."""
+        fatti = self.c.leggi("disegni.json") or []
+        for i, x in enumerate(mod["disegni"]):
+            if i < len(fatti) and fatti[i]["ok"]:
+                continue
+            parte = nuove[x["n"]]["sezione"] if x["n"] in nuove else sezioni[x["n"]]
+            # Il numero del disegno vale più della parte: il modello a volte sbaglia la parte.
+            tutte = [nuove[n]["sezione"] if n in nuove else s for n, s in sezioni.items()]
+            attuale = next((b for s in tutte for b in s["blocchi"] if b.get("tipo") == "disegno" and b.get("n") == x["quale"]), None)
+            voce = {**x, "ok": False, "titolo": (attuale or {}).get("titolo") or ""}
+            if x["azione"] == "togli":
+                voce["ok"] = attuale is not None
+            elif x["azione"] == "aggiungi" or attuale is not None:
+                self.avanza("immagini", i, len(mod["disegni"]), "Faccio il disegno")
+                parte = next((s for s in tutte if attuale in s["blocchi"]), parte) if attuale else parte
+                citate = [f for b in parte["blocchi"] for f in b.get("fonti") or []]
+                forzati = list(dict.fromkeys(self._ids_file() + citate))
+                brani = memoria.scegli(self.ctx, f"{x['che_cosa']} {parte['titolo']}", lettura["brani"], CARATTERI_SEZIONE, forzati,
+                                       materia_id=self.riga["materia_id"], prima=self.controlla)
+                with db.aperta(self.ctx.settings.db_path) as conn:
+                    foto = disegni.foto_pagine(conn, self.ctx.settings.dati_dir, brani, 2) if self.ctx.testo.a_pagamento else []
+
+                def chiedi(compito, messaggi, valida, max_token, cosa, dati):
+                    return self._chiedi(compito, messaggi, valida, max_token, cosa, dati, modello=self.ctx.settings.modello_piano)
+
+                pulito, dopo, fonti = disegni.uno(chiedi, parte=parte, che_cosa=x["che_cosa"], richiesta=self.richiesta, brani=brani, foto=foto,
+                                                  attuale=attuale)
+                if pulito:
+                    voce.update(ok=True, titolo=pulito["titolo"], pulito=pulito, dopo=dopo, fonti=fonti)
+            fatti = fatti[:i] + [voce] + fatti[i + 1:]
+            self.c.scrivi("disegni.json", fatti)
+        return fatti
+
+    def _metti_disegni(self, contenuto: dict, disegnati: list[dict]) -> list[int]:
+        """Mette, cambia o toglie i disegni e torna le parti toccate (numeri di prima della rinumerazione)."""
+        toccate = []
+        for x in sorted(disegnati, key=lambda x: -(x.get("dopo") or 0)):  # dal fondo: così i posti degli altri non si spostano
+            if not x["ok"]:
+                continue
+            if x["azione"] == "aggiungi":
+                sezione = next((s for s in contenuto["sezioni"] if s["n"] == x["n"]), None)
+                if sezione is not None:
+                    sezione["blocchi"].insert(x["dopo"], disegni.blocco(disegni.numero_nuovo(contenuto), x["pulito"], x["fonti"]))
+                    toccate.append(sezione["n"])
+                continue
+            for s in contenuto["sezioni"]:
+                for i, b in enumerate(s["blocchi"]):
+                    if b.get("tipo") == "disegno" and b.get("n") == x["quale"]:
+                        if x["azione"] == "togli":
+                            s["blocchi"] = s["blocchi"][:i] + s["blocchi"][i + 1:]
+                        else:
+                            s["blocchi"][i] = disegni.blocco(x["quale"], x["pulito"], x["fonti"] or b.get("fonti"))
+                        toccate.append(s["n"])
+                        break
+        return toccate
+
     def _metti_immagini(self, sc: Cartella, contenuto: dict, trovate: list[dict]) -> list[int]:
         """Mette le immagini nuove nelle loro parti (numeri di prima della rinumerazione) e torna le parti toccate. I numeri
         delle immagini non si riusano mai: una versione messa da parte continua a trovare le sue."""
@@ -1150,8 +1227,8 @@ class PreparazioneModifica:
         da_unire, da_prendere = (None, None) if correzione else (testo_unite(True), testo_unite(False))
         fonti_unite = [i for u in unite for b in u.get("blocchi") or [] for i in b.get("fonti") or []]
         forma = contenuto.get("forma") or (piano or {}).get("forma") or "capitoli"
-        immagini = [(i, b) for i, b in enumerate(s["blocchi"]) if b.get("tipo") == "immagine"]
-        blocchi = [b for b in s["blocchi"] if b.get("tipo") != "immagine"]
+        immagini = [(i, b) for i, b in enumerate(s["blocchi"]) if b.get("tipo") in FIGURE]
+        blocchi = [b for b in s["blocchi"] if b.get("tipo") not in FIGURE]
         if carte is None:
             with db.aperta(self.ctx.settings.db_path) as conn:
                 carte = [{"domanda": c["domanda"], "risposta": c["risposta"]} for c in conn.execute(
@@ -1223,7 +1300,7 @@ class PreparazioneModifica:
         if not norm["blocchi"]:
             raise ErroreLezione("La parte nuova è venuta vuota: tocca Riprova o scrivi la richiesta in un altro modo.")
         nuovi = list(norm["blocchi"])
-        for posto, foto in immagini:  # le foto restano dov'erano (o in fondo, se la parte è diventata più corta)
+        for posto, foto in immagini:  # le foto e i disegni restano dov'erano (o in fondo, se la parte è diventata più corta)
             nuovi.insert(min(posto, len(nuovi)), foto)
         sezione = {"n": n, "titolo": titolo or s["titolo"], "titolo_piano": nel_piano, "campi": norm["campi"], "blocchi": nuovi}
         return {"sezione": sezione, "carte": norm["carte"], "nota": riveduto.get("nota")}
@@ -1911,8 +1988,10 @@ def pulisci_schema(attuale: dict, nuovo: dict) -> dict:
                 raise FormaSbagliata("un blocco ha cambiato tipo")
             tipo = b["tipo"]
             b = dict(b)
-            if tipo == "immagine":
-                b["didascalia"] = _testo(bn.get("didascalia"), 300)
+            if tipo in FIGURE:
+                b["didascalia"] = _testo(bn.get("didascalia"), 600 if tipo == "disegno" else 300)
+                if tipo == "disegno":
+                    b["titolo"] = _testo(bn.get("titolo"), TITOLO_MASSIMO) or b["titolo"]
                 blocchi.append(b)
                 continue
             if "titolo" in b:

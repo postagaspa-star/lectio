@@ -1211,6 +1211,57 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
   .sch-tabella.quattro td:not(:first-child)::before { content: attr(data-etichetta); display: inline-block; margin-right: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--tenue); }
   .sch-opera { grid-template-columns: minmax(0, 1fr); }
 }
+/* §51 I disegni degli schemi: le tavole arrivano dal server, qui ci sono solo i colori e quale delle due si vede. */
+.sch-disegno-blocco { display: flex; flex-direction: column; gap: 8px; }
+/* I tre puntini stanno accanto al titolo, mai sopra la figura: coprirebbero una scritta. */
+.sch-disegno-testa { display: flex; align-items: center; gap: 8px; }
+.sch-disegno-testa .sch-titolo-piccolo { flex: 1; min-width: 0; }
+.puntini-disegno { width: 36px; height: 36px; margin: -6px 0; border: none; border-radius: 999px; background: transparent; color: var(--tenue); display: inline-flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s, background .15s; }
+.puntini-disegno:hover { background: var(--sup2); }
+.sch-disegno-blocco:hover .puntini-disegno, .sch-disegno-blocco:focus-within .puntini-disegno { opacity: 1; }
+.sch-disegno-sotto { font-size: 16px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.sch-blocco.chiaribile:hover .sch-disegno, .sch-blocco.chiaribile:focus-within .sch-disegno { --fondo-blocco: var(--sup); }
+.sch-disegno { container-type: inline-size; background: var(--fondo-blocco); border-radius: 16px; padding: 18px; }
+.dis-tavola { display: block; width: 100%; height: auto; margin: 0 auto; font-family: inherit; overflow: visible; }
+.dis-tavola.dis-larga { display: none; max-width: 700px; }
+.dis-tavola.dis-stretta { max-width: 400px; }
+@container (min-width: 540px) {
+  .dis-tavola.dis-larga { display: block; }
+  .dis-tavola.dis-stretta { display: none; }
+}
+.dis-tavola line, .dis-tavola polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dis-griglia { stroke: var(--riga); stroke-width: 1; }
+.dis-asse { stroke: var(--testo); stroke-width: 1.8; }
+.dis-asse-punta { fill: var(--testo); }
+.dis-guida { stroke: var(--moltotenue); stroke-width: 1.4; stroke-dasharray: 2 5; }
+.dis-salto { stroke: var(--m-pieno); stroke-width: 4.5; }
+.dis-freccia, .dis-ramo { stroke: var(--moltotenue); stroke-width: 2; }
+.dis-freccia-punta { fill: var(--moltotenue); }
+.dis-linea-0 { stroke: var(--m-pieno); stroke-width: 3.5; }
+.dis-linea-1 { stroke: var(--testo); stroke-width: 3; }
+.dis-linea-2 { stroke: var(--tenue); stroke-width: 3; stroke-dasharray: 9 7; }
+.dis-punto { fill: var(--testo); stroke: var(--fondo-blocco); stroke-width: 2; }
+.dis-punto-0 { fill: var(--m-pieno); stroke: var(--fondo-blocco); stroke-width: 2; }
+.dis-punto-1 { fill: var(--testo); stroke: var(--fondo-blocco); stroke-width: 2; }
+.dis-punto-2 { fill: var(--tenue); stroke: var(--fondo-blocco); stroke-width: 2; }
+.dis-barra-0 { fill: var(--m-pieno); }
+.dis-barra-1 { fill: var(--testo); }
+.dis-barra-2 { fill: var(--moltotenue); }
+.dis-scheda { fill: var(--sup); stroke: var(--riga); stroke-width: 1.5; }
+.dis-scheda-capo { fill: var(--m-tenue); stroke: var(--m-pieno); stroke-width: 1.5; }
+.dis-foglia { fill: var(--sup); stroke: none; }
+.dis-lastra { fill: var(--fondo-blocco); }
+.dis-bollo { fill: var(--m-testo); }
+.dis-livello-0, .dis-livello-1, .dis-livello-2, .dis-livello-3, .dis-livello-4 { fill: var(--m-pieno); }
+.dis-livello-1 { opacity: .78; }
+.dis-livello-2 { opacity: .58; }
+.dis-livello-3 { opacity: .42; }
+.dis-livello-4 { opacity: .28; }
+.dis-testo, .dis-sigla, .dis-scheda-t, .dis-nome-1 { fill: var(--testo); }
+.dis-tenue, .dis-nome-2 { fill: var(--tenue); }
+.dis-scheda-capo-t { fill: var(--m-scuro); }
+.dis-nome-0, .dis-quando { fill: var(--m-testo); }
+.dis-bollo-t { fill: var(--fondo-blocco); }
 .sch-foto-blocco { display: flex; flex-direction: column; gap: 8px; }
 .sch-foto-blocco.togliendo { opacity: 0; transform: scaleY(.96); transform-origin: top; transition: opacity .22s, transform .22s; }
 .sch-foto { position: relative; border-radius: 16px; background: var(--fondo-blocco); }

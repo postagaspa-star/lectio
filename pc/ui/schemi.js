@@ -308,7 +308,37 @@
         return blocco;
       }
 
-      function corpoBlocco(b) {
+      /** §51 Un disegno: titolo, figura, didascalia; nei tre puntini Modifica e Togli. Senza tavole (dati rotti) non c'è niente. */
+      function disegno(b, x) {
+        const figura = A.disegno(b);
+        if (!figura) return null;
+        const blocco = h('div', { class: 'sch-disegno-blocco' });
+        function scrivi(conferma) {
+          const puntini = A.menuPuntini(() => [
+            { testo: 'Modifica il disegno', azione: 'modifica-disegno', spenta: spento() || !!seguito().motivo(), fai: () => A.apriModifica({
+              tipo: 'schema', oggetto: s, titolo: s.titolo || s.argomento, materia: m, parte: x.n, richiesta: 'Nel disegno «' + b.titolo + '» ', inviata: (md) => seguito().avvia(md),
+            }) },
+            { testo: 'Togli il disegno', azione: 'togli-disegno', spenta: spento(), fai: () => scrivi(true) },
+          ], { classe: 'puntini-disegno', etichetta: 'Altre azioni sul disegno' });
+          svuota(blocco, h('div', { class: 'sch-disegno-testa' }, h('h3', { class: 'sch-titolo-piccolo' }, b.titolo), puntini), figura,
+            b.didascalia ? h('p', { class: 'sch-disegno-sotto' }, A.conGrassetto(b.didascalia)) : null,
+            conferma ? h('div', { class: 'sch-togli' }, h('span', null, 'Toglierlo?'),
+              h('button', { type: 'button', class: 'pulsante tenue piccolo', 'data-azione': 'togli-disegno-si', onclick: togli }, 'Togli'),
+              h('button', { type: 'button', class: 'pulsante testo tenue-testo', 'data-azione': 'togli-disegno-no', onclick: () => scrivi(false) }, 'Lascia')) : null);
+        }
+
+        async function togli() {
+          const r = await A.api.elimina('/server/api/schemi/' + id + '/disegni/' + b.n);
+          if (!r.ok) { A.avviso(r.errore); return; }
+          s = r.dati || s;
+          (blocco.closest('.sch-blocco') || blocco).remove();
+        }
+
+        scrivi(false);
+        return blocco;
+      }
+
+      function corpoBlocco(b, x) {
         const tit = (x, classe) => (x ? h('h3', { class: classe }, x) : null);
         switch (b.tipo) {
           case 'paragrafo': return [tit(b.titolo, 'sch-titolo-testo'), h('p', { class: 'sch-testo' }, A.conGrassetto(b.testo))];
@@ -323,6 +353,7 @@
               h('tbody', null, (b.righe || []).map((r) => h('tr', null, r.map((c, i) => h('td', { 'data-etichetta': titoli[i] || '' }, A.conGrassetto(c)))))))];
           }
           case 'immagine': return foto(b);
+          case 'disegno': return disegno(b, x);
           default: return null;
         }
       }
@@ -335,7 +366,7 @@
         const segnoAttr = segno && segno.length && primaFonte ? { 'data-visita': 'fonti' } : null;
         if (segnoAttr) primaFonte = false;
         return h('div', attr,
-          corpoBlocco(b),
+          corpoBlocco(b, x),
           A.segnoFonte(segno, segnoAttr),
           chiaribile ? h('button', {
             type: 'button', class: 'sch-mano', 'aria-label': 'Non ho capito', 'data-azione': 'non-ho-capito', 'data-visita': quiPrimo ? 'mano' : null, disabled: spento() ? true : null,
@@ -404,6 +435,7 @@
       const correggi = () => A.correggiAMano(pag, {
         // Si resta alla parte che si leggeva; dalla prima si parte dall'alto (col campo del titolo in vista).
         tipo: 'schema', oggetto: s, materia: m, indietro, parte: corrente !== sezioni[0].n ? corrente : null,
+        disegno: (b) => A.disegno(b),
         foto: (b) => h('div', { class: 'sch-foto' }, h('img', { src: indirizzoFoto(id, b.n, versioni.get(b.n) || 0), alt: b.didascalia || 'Foto' })),
         salvato: (nuovo) => { s = nuovo; disegna(); },
         annullato: () => disegna(),

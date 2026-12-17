@@ -81,6 +81,7 @@
     ctl.riceviFile = (file) => aggiungiFile(file);
 
     const campo = h('textarea', { class: 'mod-campo', 'data-campo': 'richiesta', maxlength: String(L.MASSIMO_RICHIESTA), placeholder: cfg.segnaposto, 'aria-label': 'Cosa vuoi cambiare', rows: '4' });
+    if (o.richiesta) campo.value = o.richiesta; // chi apre da un disegno trova già scritto quale
     const conta = h('span', { class: 'mod-conta', 'data-conta': 'richiesta' });
     const sceltaDove = h('div', { class: 'segmenti mod-dove', role: 'group', 'aria-label': 'Dove?' });
     sceltaDove.style.setProperty('--n', '2');
@@ -700,6 +701,8 @@
           o.foto ? o.foto(b) : null,
           typeof b.didascalia === 'string' ? campo(b.didascalia, (v) => { b.didascalia = v; }, { classe: 'mod-didascalia', etichetta: 'Didascalia' }) : null,
           b.credito ? h('span', { class: 'sch-credito' }, b.credito) : null);
+        case 'disegno': return blocco(b, titolo(), o.disegno ? o.disegno(b) : null,
+          typeof b.didascalia === 'string' ? campo(b.didascalia, (v) => { b.didascalia = v; }, { classe: 'mod-didascalia', etichetta: 'Didascalia' }) : null);
         default: return null; // i blocchi che non si conoscono restano come sono
       }
     }

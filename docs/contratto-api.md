@@ -743,6 +743,34 @@ chiedeva ha scritto didascalie di cartine che non c'erano. Le cartine sono un pa
 
 "Ascolta questa parte": l'app apre Nuova lezione con `argomento` = titolo della sezione e gli stessi `materiali` dello schema.
 
+### 18.2 I disegni (server 1.12.0, richiesta di Andrea del 17/12)
+Perché: a una modifica che chiedeva un grafico il modello ha risposto disegnandolo con trattini e sbarre dentro un paragrafo. Adesso
+il modello dice **che cosa** disegnare (forma e dati) e il server calcola **dove** va ogni linea e ogni scritta (`tavole.py`, con le
+larghezze vere delle lettere): niente immagini generate, niente scritte sovrapposte.
+
+Blocco in più nelle sezioni di uno schema (le app di prima lo saltano):
+```json
+{"tipo": "disegno", "n": 1, "titolo": "Rendimenti decrescenti", "didascalia": "Aumentando N…", "fonti": ["B26"],
+ "disegno": {"forma": "curve", "…": "i dati"},
+ "tavole": {"larga": {"w": 640, "h": 380, "segni": []}, "stretta": {"w": 340, "h": 300, "segni": []}}, "parole": "In orizzontale…"}
+```
+- `forma`: `curve`, `barre`, `flusso`, `ciclo`, `scambi`, `albero`, `piramide`, `tempo`. I dati di ogni forma li controlla
+  `disegni.pulisci`; i numeri di barre e curve devono essere scritti nei documenti;
+- `tavole` e `parole` si calcolano a ogni lettura e non si salvano: se il motore migliora, migliorano anche gli schemi di prima. Un
+  segno è una lista: `["l",x1,y1,x2,y2,classe]` linea, `["p",[x,y,…],classe]` spezzata, `["g",[x,y,…],classe]` poligono pieno,
+  `["r",x,y,w,h,raggio,classe]` riquadro, `["c",x,y,r,classe]` cerchio, `["t",x,y,testo,"i"|"m"|"f",corpo,peso,classe]` scritta.
+  Un segno sconosciuto si salta. `parole` è il disegno detto a parole: per chi usa la lettura dello schermo e per "Non ho capito";
+- quanti: fino a 2 in `essenziale`, 4 in `completo`, 6 in `approfondito`, dopo aver scritto le parti (`frase` "Preparo i disegni").
+  "senza disegni" nelle indicazioni li toglie. Una chiamata in più, circa 0,3 centesimi. Un disegno sbagliato si corregge una volta e
+  poi si lascia fuori: non ferma mai lo schema. Una fila semplice di passaggi non si disegna, la dicono già le parole;
+- **Economia** (richiesta di Andrea del 17/12): almeno 2 disegni devono essere grafici con gli assi (`curve` o `barre`). Vale per le
+  materie con "economia" nel nome, mai per Diritto; in una materia che le tiene insieme ("Diritto ed Economia") decide l'argomento
+  dello schema. Se al primo giro non ci sono si correggono, poi si chiedono ancora una volta solo quelli che mancano; se i documenti
+  non ne danno due lo schema esce lo stesso e lo dice in `avvisi`. Con "senza disegni" nelle indicazioni la regola non vale;
+- i disegni ripetono il testo, quindi riassunti, mappe e verifiche simulate non li leggono. Nel PDF ci sono;
+- un grafico fatto con i caratteri non entra più in nessun testo (`senza_caratteri`);
+- `DELETE /api/schemi/{id}/disegni/{n}` → `Schema` (404 se non c'è). Con `PUT …/testo` si cambiano solo titolo e didascalia.
+
 ## 19. "Non ho capito"
 `POST /api/chiarimenti` `{"materia_id": 7, "schema_id": 3, "sezione": 2, "passaggio": "testo del paragrafo", "domanda": "cosa vuol dire chiasmo?"}`
 oppure `{"materia_id": 7, "lezione_id": 5, "posizione_s": 312.4, "domanda": ""}` → 200 (fino a 40 secondi di attesa)
@@ -1084,6 +1112,12 @@ entrato e che cosa manca ("Ho aggiunto 2 cartine: Lega lombarda e Regno di Sicil
 Se la richiesta era solo di immagini e non se ne trova nessuna, la modifica va in `errore` e lo schema resta com'era (Riprova le
 cerca da capo). Con sole immagini `schema_cambiato` dei riassunti e delle mappe non cambia. I numeri delle immagini non si
 riusano: la versione di prima continua a trovare le sue. Togliere una foto si fa con `DELETE …/immagini/{n}`.
+
+**Disegni (server 1.12.0).** Lo stesso vale per grafici e disegni (18.2): il piano scrive `"disegni": [{"n": 5, "azione": "aggiungi" |
+"cambia" | "togli", "quale": 2, "che_cosa": "…"}]`, Lectio li fa uno per uno leggendo la parte (già riscritta, se cambia anche il
+testo), i documenti e le foto delle pagine con la figura. Un compito che chiede solo di disegnare si scarta: il testo non si tocca.
+`cambiate` comprende la parte e la `nota` dice "Ho disegnato «…».", "Ho rifatto il disegno «…»." o "Ho tolto il disegno «…».". Se si
+voleva solo il disegno e non viene, la modifica va in `errore` e lo schema resta com'era; Riprova rifà solo quelli non riusciti.
 
 ### 28.8 La modifica fa quello che è stato chiesto (server 1.8.0, richiesta di Andrea del 16/12)
 Il caso: "metti tutto nel capitolo 11 in ordine cronologico", parti scelte 10 e 11, ma lo stesso argomento stava anche nella 15 e

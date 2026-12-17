@@ -5,11 +5,11 @@ l'ha scritto: nomi delle fonti e crediti delle foto sì, perché servono."""
 
 import html
 import io
-import math
+import logging
 import re
 from pathlib import Path
 
-from reportlab.graphics.shapes import Circle, Drawing, Line, PolyLine, Rect, String
+from reportlab.graphics.shapes import Circle, Drawing, Line, Polygon, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -21,7 +21,12 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (CondPageBreak, Image, KeepTogether, ListFlowable, ListItem, Paragraph, SimpleDocTemplate,
                                 Spacer, Table, TableStyle)
 
+from . import tavole
 from .firma import FIRMA
+from .tavole import intervallo as _intervallo
+from .tavole import tacche as _tacche
+
+log = logging.getLogger("uvicorn.error")
 
 CARTELLE_FONT = (Path("/usr/share/fonts/truetype/dejavu"),)
 COLORE_MATERIA = {"ambra": "#C27C0E", "rosa": "#D6336C", "petrolio": "#0C8599", "viola": "#7048E8", "blu": "#1C7ED6", "verde": "#2B8A3E", "arancio": "#E8590C", "oliva": "#5C940D", "giada": "#00A089", "senape": "#928100", "orchidea": "#C04EC8", "prugna": "#A34A80", "cacao": "#916748", "lavagna": "#636F8E", "salvia": "#7B9575", "lavanda": "#A380C8"}
@@ -139,9 +144,59 @@ def _foto(percorso: Path, massimo_alto: float, quota: float = 0.72) -> Image | N
     return im
 
 
+def _misura_pdf(testo: str, corpo: float, peso: int = 600) -> float:
+    return pdfmetrics.stringWidth(testo, "Lectio-Bold" if peso >= 700 else "Lectio", corpo)
+
+
+def _disegno_pdf(d: dict, colore) -> Drawing:
+    """Un disegno dello schema (contratto 18.2): la stessa tavola larga delle app, misurata con il carattere del PDF."""
+    t = tavole.tavola(d, tavole.LARGA, _misura_pdf)
+    k = min(1.0, LARGHEZZA * 0.92 / t["w"])
+    alto = t["h"]
+
+    def verso_bianco(quanto: float):
+        return colors.Color(*(1 - (1 - x) * quanto for x in (colore.red, colore.green, colore.blue)))
+
+    nero, grigio, tenue = INCHIOSTRO, GRIGIO, verso_bianco(0.14)
+    linee = {"griglia": (LINEA, 0.6, None), "asse": (nero, 1.5, None), "guida": (grigio, 1, [2, 4]), "salto": (colore, 4, None), "freccia": (grigio, 1.6, None),
+             "ramo": (grigio, 1.6, None), "linea-0": (colore, 3, None), "linea-1": (nero, 2.6, None), "linea-2": (grigio, 2.6, [8, 6])}
+    pieni = {"asse-punta": nero, "freccia-punta": grigio, "punto": nero, "punto-0": colore, "punto-1": nero, "punto-2": grigio, "barra-0": colore,
+             "barra-1": nero, "barra-2": grigio, "bollo": colore, "lastra": colors.white, "scheda": colors.white, "scheda-capo": tenue,
+             "foglia": colors.HexColor("#F4F5F6"), **{f"livello-{i}": verso_bianco(q) for i, q in enumerate((1, 0.78, 0.58, 0.42, 0.28))}}
+    testi = {"tenue": grigio, "nome-0": colore, "nome-2": grigio, "quando": colore, "bollo-t": colors.white}
+    f = Drawing(t["w"] * k, alto * k)
+    f.scale(k, k)
+    for s in t["segni"]:
+        classe = s[-1]
+        if s[0] in ("l", "p"):
+            c, spessa, tratteggio = linee.get(classe, (grigio, 1.5, None))
+            punti = [v for i, v in enumerate(s[1:5] if s[0] == "l" else s[1])]
+            punti = [alto - v if i % 2 else v for i, v in enumerate(punti)]
+            f.add(PolyLine(punti, strokeColor=c, strokeWidth=spessa, strokeDashArray=tratteggio, strokeLineCap=1, strokeLineJoin=1, fillColor=None))
+        elif s[0] == "g":
+            f.add(Polygon([alto - v if i % 2 else v for i, v in enumerate(s[1])], fillColor=pieni.get(classe, grigio), strokeColor=None))
+        elif s[0] == "r":
+            bordo = colore if classe == "scheda-capo" else LINEA if classe == "scheda" else None
+            f.add(Rect(s[1], alto - s[2] - s[4], s[3], s[4], rx=s[5], ry=s[5], fillColor=pieni.get(classe, colors.white), strokeColor=bordo, strokeWidth=1.2))
+        elif s[0] == "c":
+            f.add(Circle(s[1], alto - s[2], s[3], fillColor=pieni.get(classe, nero), strokeColor=colors.white, strokeWidth=1.2))
+        else:
+            f.add(String(s[1], alto - s[2], s[3], textAnchor={"i": "start", "m": "middle", "f": "end"}[s[4]], fontSize=s[5],
+                         fontName="Lectio-Bold" if s[6] >= 700 else "Lectio", fillColor=testi.get(classe, nero)))
+    return f
+
+
 def _blocco(b: dict, s: dict, colore, foto: Path) -> list:
     tipo = b.get("tipo")
     uscita: list = []
+    if tipo == "disegno":
+        try:
+            figura = _disegno_pdf(b["disegno"], colore)
+        except Exception:  # un disegno che non viene non deve fermare il PDF
+            log.exception("disegno %s non messo nel PDF", b.get("n"))
+            return []
+        return [KeepTogether([Paragraph(_testo(b.get("titolo")), s["titoletto"]), Spacer(1, 4), figura, Spacer(1, 4),
+                              *([Paragraph(_testo(b["didascalia"]), s["didascalia"])] if b.get("didascalia") else []), Spacer(1, 6)])]
     if b.get("titolo") and tipo != "immagine":
         # Un titoletto non resta da solo in fondo alla pagina (1.8.0).
         uscita += [CondPageBreak(24 * mm), Paragraph(_testo(b["titolo"]), s["titoletto"])]
@@ -196,37 +251,6 @@ def schema_pdf(riga: dict, contenuto: dict, materia: dict, cartella_foto: Path) 
 def _numero_breve(v: float) -> str:
     t = f"{v:.6f}".rstrip("0").rstrip(".")
     return ("0" if t in ("-0", "") else t).replace(".", ",")
-
-
-def _tacche(a: float, b: float, quante: int = 5) -> list[float]:
-    """Tacche "tonde" (1, 2, 2,5, 5 per una potenza di dieci) che coprono da a a b."""
-    if a == b:
-        a, b = a - 1, b + 1
-    grezzo = (b - a) / quante
-    scala = 10 ** math.floor(math.log10(grezzo))
-    passo = next(m * scala for m in (1, 2, 2.5, 5, 10) if m * scala >= grezzo)
-    inizio, fine = math.floor(a / passo) * passo, math.ceil(b / passo) * passo
-    return [round(inizio + i * passo, 10) for i in range(int(round((fine - inizio) / passo)) + 1)]
-
-
-def _intervallo(valori: list[float]) -> tuple[float, float]:
-    """Un po' di spazio intorno ai punti; dati tutti positivi e vicini allo 0 partono da 0, come sul quaderno."""
-    a, b = min(valori), max(valori)
-    margine = (b - a) * 0.04
-    a, b = a - margine, b + margine
-    if min(valori) >= 0 and min(valori) <= 0.5 * max(valori):
-        a = 0.0
-    return a, b
-
-
-def _tabella_pdf(tab: dict, s: dict, colore) -> Table:
-    righe = [[Paragraph(_testo(c), s["testata"]) for c in tab["colonne"]]]
-    righe += [[Paragraph(_testo(c), s["cella"]) for c in r] for r in tab["valori"]]
-    t = Table(righe, hAlign="LEFT", repeatRows=1)
-    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colore), ("GRID", (0, 0), (-1, -1), 0.4, LINEA),
-                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                           ("RIGHTPADDING", (0, 0), (-1, -1), 8)]))
-    return t
 
 
 def _grafico_pdf(g: dict, colore) -> Drawing:
@@ -294,6 +318,16 @@ def _grafico_pdf(g: dict, colore) -> Drawing:
         d.add(Rect(sx + 4 + k * 38 * mm, altezza - 4, 6, 3, fillColor=tinta, strokeColor=None))
         d.add(String(sx + 12 + k * 38 * mm, altezza - 4.5, nome[:30], fontName=font, fontSize=7, fillColor=INCHIOSTRO))
     return d
+
+
+def _tabella_pdf(tab: dict, s: dict, colore) -> Table:
+    righe = [[Paragraph(_testo(c), s["testata"]) for c in tab["colonne"]]]
+    righe += [[Paragraph(_testo(c), s["cella"]) for c in r] for r in tab["valori"]]
+    t = Table(righe, hAlign="LEFT", repeatRows=1)
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colore), ("GRID", (0, 0), (-1, -1), 0.4, LINEA),
+                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 8)]))
+    return t
 
 
 def _brano_pdf(brano: dict, s: dict, colore) -> Table:

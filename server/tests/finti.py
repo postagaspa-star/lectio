@@ -185,6 +185,10 @@ class ServerFinto:
         self.riletture: list[str] = []  # le richieste della rilettura finale di una modifica (1.8.0)
         self.esiti_rilettura: list[dict] = []  # le risposte della rilettura, in ordine (finite = nessun problema)
         self.piano_modifica: dict | None = None  # la risposta del piano della modifica (None = riscrivi la parte 1)
+        # I disegni (1.12.0): quelli che il modello sceglie per uno schema nuovo, e quello che fa per una modifica (None = non gli viene).
+        self.disegni: list[dict] = []
+        self.disegno: dict | None = None
+        self.richieste_disegni: list[str] = []
         self.chiarimento = None
         self.simulata = None
         self.correzione = None  # la risposta del modello che corregge la verifica di prova (None = metà dei punti)
@@ -309,6 +313,12 @@ class ServerFinto:
             self.ultimo_prompt = primo
         ids = re.findall(r'<materiale id="([BV]\d+)"', primo)
         ultimo = dati["messages"][-1]["content"] if isinstance(dati["messages"][-1]["content"], str) else ""
+        if "Scegli i disegni da mettere in questo schema" in primo:
+            self.richieste_disegni.append(primo)
+            return self._risposta_chat(json.dumps({"idee": [], "disegni": self.disegni}, ensure_ascii=False), dati)
+        if "Fai un disegno per una parte di uno schema" in primo:
+            self.richieste_disegni.append(primo)
+            return self._risposta_chat(json.dumps({"disegno": self.disegno, "dopo": 1, "fonti": ids[:1]}, ensure_ascii=False), dati)
         if "Per ogni parte che cambia scegli un'azione" in primo:  # il piano della modifica: riscrive la parte 1
             self.piani_modifica.append(primo)
             if self.piano_modifica is not None:
