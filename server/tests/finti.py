@@ -174,6 +174,10 @@ class ServerFinto:
         self.foto_buona = True
         self.cosa_si_vede = "il soggetto"  # 1.6.4: quello che il controllo dice di vedere
         self.piano_senza_foto = False
+        # Una foto per ogni opera (1.13.0): gli elenchi che dà il modello, uno per giro, e i soggetti di cui non c'è nessuna foto buona.
+        self.foto_ognuna: list[list[dict]] = []
+        self.richieste_ognuna: list[str] = []
+        self.foto_mancanti: set[str] = set()
         # Le cartine (1.7.0): che cosa sceglie il modello, i file che Wikimedia ha, e quale va bene tra quelle guardate.
         self.cartine: list[dict] = []
         self.file_cartine: list[dict] | None = None  # None = nessuna cartina da nessuna parte
@@ -362,10 +366,13 @@ class ServerFinto:
         elif "Guarda le cartine." in primo:
             self.richieste_cartine.append(primo)
             oggetto = {"scelta": self.cartina_buona, "periodo": self.periodo, "perche": "si legge"}
+        elif "per ognuna delle cose del suo schema di ripasso" in primo:
+            self.richieste_ognuna.append(primo)
+            oggetto = {"immagini": self.foto_ognuna.pop(0) if self.foto_ognuna else []}
         elif "Lo studente vuole altre foto" in primo:
             oggetto = {"immagini": [{"sezione": 2, "soggetto": "Tiberio", "ricerca": "Tiberius bust"}]}
         elif "Guarda la foto." in primo:
-            oggetto = {"mostra": self.foto_buona, "cosa_si_vede": self.cosa_si_vede}
+            oggetto = {"mostra": self.foto_buona and not any(x in primo for x in self.foto_mancanti), "cosa_si_vede": self.cosa_si_vede}
         elif "Prepara il PIANO di uno schema di ripasso" in primo:
             oggetto = {"titolo": "Augusto sul quaderno", "forma": "capitoli",
                        "sezioni": [{"titolo": "Il principato", "punti": ["P1"]}, {"titolo": "Il senato", "punti": ["P2"]}],

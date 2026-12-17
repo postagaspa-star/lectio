@@ -58,11 +58,11 @@ def _decidi(conn, s: Servizi, costo: float, quale: str) -> dict:
 
 def _stima_schema(conn, s: Servizi, caratteri: int, livello: str, indicazioni: str | None, materia_id: int) -> dict:
     st = s.settings
-    immagini = schema_ripasso.quante_immagini(livello, indicazioni)
+    _, massimo = schema_ripasso.numero_sezioni(caratteri, livello)
+    immagini = schema_ripasso.quante_immagini(livello, indicazioni, massimo)
     quante_cartine = cartine.quante_cartine(livello, indicazioni, trova_materia(conn, materia_id)["nome"])
     decisione = _decidi(conn, s, s.cassa.stima_schema(caratteri, livello, immagini, st.modello_piano, st.modello_scrittura,
                                                       st.modello_parti, quante_cartine), "Questo schema")
-    _, massimo = schema_ripasso.numero_sezioni(caratteri, livello)
     decisione["minuti_preparazione"] = int(round(2 + massimo * 0.4 + immagini * 0.3 + quante_cartine * 0.6))
     decisione["immagini"] = immagini + quante_cartine
     return decisione

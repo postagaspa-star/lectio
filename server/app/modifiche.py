@@ -604,8 +604,9 @@ def stima(s, conn: sqlite3.Connection, tipo: str, r, parti: list[int], file_aggi
         costo += 2 * prezzi.costo_testo(medium, int((leggere + 2_500 * len(scelte) + 4_000) / t), 600)
         costo *= 1.3  # una riscrittura dopo il controllo, a volte
         if tipo == "schema" and (cartine.chieste(richiesta) or cartine.foto_chieste(richiesta)):
-            costo += s.cassa.stima_cartine(6, st.modello_piano)
-            minuti += 3
+            ognuna = cartine.foto_per_ognuna(richiesta) * len(scelte)
+            costo += s.cassa.stima_foto(min(40, ognuna), st.modello_piano) if ognuna else s.cassa.stima_cartine(6, st.modello_piano)
+            minuti += max(3, 0.3 * min(40, ognuna))
         if tipo == "schema" and disegni.chiesti(richiesta):
             costo += s.cassa.stima_disegni(small, 4_000)
     elif tipo == "mappa":
@@ -1105,7 +1106,22 @@ class PreparazioneModifica:
             prima = stato["fatte"]
             cartine.cerca_tutte(self.ctx, chiedi, stato["voci"][prima:], escluse, fatto, lambda i, quante, voce: self.avanza(
                 "immagini", prima + i - 1, prima + quante, f"Cerco la cartina: {voce['nome']}"))
-        if vuole.get("foto"):
+        per_ognuna = cartine.foto_per_ognuna(self.richiesta) if vuole.get("foto") else 0
+        if per_ognuna:
+            # "Una foto per ogni scheda": contano anche quelle che lo schema ha già.
+            sue = {f["n"]: f for f in gia if not f.get("cartina")}
+            presenti_foto = [{"sezione": s["n"], "soggetto": sue[b["n"]]["soggetto"], "url": sue[b["n"]].get("url")}
+                             for s in sezioni for b in s["blocchi"] if b.get("tipo") == "immagine" and b["n"] in sue]
+            mancano = schema_ripasso.cerca_foto_ognuna(
+                self.ctx, chiedi, stato=stato.setdefault("ognuna", {}), salva=lambda: self.c.scrivi("immagini.json", stato),
+                aggiungi=lambda voce, trovata, escluse: salva(trovata["jpeg"], {**voce, "n": 0, "credito": trovata["credito"], "url": trovata["url"],
+                                                                                "provate": sorted(escluse)}),
+                trovate=lambda: presenti_foto + [f for f in stato["trovate"] if not f.get("cartina")], argomento=r["argomento"], parti=parti,
+                richiesta=self.richiesta, per_ognuna=per_ognuna, parole=parole, materia_id=r["materia_id"], riferimento=self.riferimento,
+                prima=self.controlla, avanza=lambda fatte, totale, frase: self.avanza("immagini", fatte, totale, frase))
+            stato["mancate"] = [m for m in stato["mancate"] if not m.get("foto")] + [{"nome": x, "motivo": None, "foto": True} for x in mancano]
+            self.c.scrivi("immagini.json", stato)
+        elif vuole.get("foto"):
             quante = cartine.quante_foto_in_piu(self.richiesta)
             if stato["soggetti"] is None:
                 self.avanza("immagini", frase="Scelgo le foto")

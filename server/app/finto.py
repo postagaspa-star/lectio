@@ -300,6 +300,9 @@ class TestoFinto:
     def _foto(self, d: dict) -> dict:
         return {"mostra": False, "cosa_si_vede": ""}
 
+    def _schema_pagine(self, d: dict) -> dict:
+        return {"incastri": [], "ordine": [f"L{k}" for k in range(1, d["pagine"] + 1)]}  # in prova resta la fila dei nomi
+
     def _schema_mappa(self, d: dict) -> dict:
         punti = []
         for b in d.get("brani") or []:

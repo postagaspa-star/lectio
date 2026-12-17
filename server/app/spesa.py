@@ -494,10 +494,16 @@ class Cassa:
         copertura = self.prezzi.costo_testo(modello_piano, int(parole * sezioni * 8 / t) + 4000, 800)
         aggiunte = max(1, sezioni // 4) * (per_sezione + rilettura)  # le parti a cui il controllo aggiunge qualcosa
         tabella = self.prezzi.costo_testo(modello_parti, int(parole * sezioni * 8 / t) + 1500, 1200)
-        foto = (immagini * 2 + 3) * self.prezzi.costo_testo(modello_piano, 1800, 80)
+        foto = self.stima_foto(immagini, modello_piano)
         foto += self.stima_disegni(modello_piano, int(parole * sezioni * 8 / t))
-        return (mappa + piano + sezioni * (per_sezione + rilettura) * 1.5 + copertura + aggiunte + tabella + foto
+        # L'ordine delle pagine del libro (1.13.0): di ogni pagina si leggono l'inizio, la fine e i numeri.
+        pagine = self.prezzi.costo_testo(modello_piano, int(min(caratteri, 250_000) * 0.2 / t) + 700, 900)
+        return (pagine + mappa + piano + sezioni * (per_sezione + rilettura) * 1.5 + copertura + aggiunte + tabella + foto
                 + self.stima_cartine(cartine, modello_piano))
+
+    def stima_foto(self, immagini: int, modello: str) -> float:
+        """Ogni foto si guarda: circa due tentativi per ognuna."""
+        return (immagini * 2 + 3) * self.prezzi.costo_testo(modello, 1800, 80)
 
     def stima_disegni(self, modello: str, token_parti: int) -> float:
         """Una richiesta che legge le parti, con le foto di tre pagine, e a volte una correzione (1.12.0)."""

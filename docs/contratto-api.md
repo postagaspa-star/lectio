@@ -702,7 +702,7 @@ fondo alla sua parte. `copertura.mancanti` sono i punti che i documenti nominano
 
 Immagini: `GET /api/schemi/{id}/immagini/{n}` → JPEG. `POST /api/schemi/{id}/immagini/{n}/cambia` → `Schema` (ne cerca un'altra
 coerente; 404 se non ce ne sono altre). `DELETE /api/schemi/{id}/immagini/{n}` → `Schema`. Le immagini sono poche: 2 in `essenziale`,
-3 in `completo`, 5 in `approfondito`; di più solo se le indicazioni lo chiedono (fino a 40). Ognuna è controllata guardandola:
+3 in `completo`, 5 in `approfondito`; di più solo se le indicazioni lo chiedono (fino a 40; "una foto per ogni opera" in 18.3). Ognuna è controllata guardandola:
 deve mostrare davvero quello che dice la didascalia, che è solo il nome di quello che si vede. Ogni immagine mostra una cosa
 diversa. Le foto vengono da Wikimedia Commons; la richiesta si presenta con il nome di Lectio e il link pubblico del progetto.
 Se non se ne trova una sicura, lo dice `avvisi`.
@@ -770,6 +770,41 @@ Blocco in più nelle sezioni di uno schema (le app di prima lo saltano):
 - i disegni ripetono il testo, quindi riassunti, mappe e verifiche simulate non li leggono. Nel PDF ci sono;
 - un grafico fatto con i caratteri non entra più in nessun testo (`senza_caratteri`);
 - `DELETE /api/schemi/{id}/disegni/{n}` → `Schema` (404 se non c'è). Con `PUT …/testo` si cambiano solo titolo e didascalia.
+
+### 18.3 Una foto per ogni opera, scheda, autore… (server 1.13.0, richiesta di Andrea del 17/12)
+Perché: lo schema 22 aveva nelle indicazioni "Metti un'immagine per ogni opera" ed è uscito con 3 foto su 18 parti, il numero di
+base; e una delle tre stava nella parte sbagliata.
+- **Quando:** le indicazioni (o la richiesta di Modifica) dicono "una foto per ogni opera", "un'immagine per scheda", "ogni capitolo
+  con la sua foto", "due foto per ogni autore"… (`cartine.foto_per_ognuna`). "Senza foto" vince su tutto;
+- **Come:** i soggetti si scelgono dopo aver scritto le parti, guardando il testo e il numero definitivo di ognuna: almeno una foto
+  per parte, una per ciascuna opera se la parte ne ha di più, un luogo o una persona per le parti di contesto. Nella ricerca entra
+  anche il museo, così si trova la copia di cui parla il testo. Al massimo 40 foto;
+- **Due giri:** nel secondo si ricercano con altre parole quelle non trovate e le parti rimaste senza. Quelle che mancano ancora si
+  dicono per nome in `avvisi` (o nella `nota` della modifica): "Non ho trovato una foto giusta per: …";
+- **Con Modifica** contano anche le foto che lo schema ha già: si cercano solo quelle che mancano;
+- **Il posto di ogni foto**, per tutti gli schemi: vince la parte che ha quel nome nel titolo, poi quella indicata se ne parla, poi
+  un'altra che ne parla; dentro la parte la foto va dopo il pezzo che la nomina. Prima restava il numero scelto nel piano, che cambia
+  quando il piano si riordina;
+- la stima conta una foto per parte. Costo vero: meno di 1 centesimo in più per uno schema con 25 foto.
+
+### 18.4 L'ordine del libro (server 1.13.0, richiesta di Andrea del 17/12)
+Perché: lo schema 22 cominciava da metà capitolo e finiva con l'inizio. WhatsApp aveva caricato le pagine al contrario, e il piano
+seguiva l'ordine di arrivo. Da qui ogni schema fatto su un libro ne segue l'ordine, e lo mette il codice (`ordine_libro.py`), non il
+modello.
+- **Le pagine in fila:** quelle di una stessa serie (`IMG_0181`, `IMG_0182`…) si ordinano dal nome del file, con l'ora portata a 24
+  ore ("6.39.09 AM3"). Una foto rifatta, rimasta in coda, torna al suo posto se le figure o il numero di pagina stampato lo dicono
+  con certezza. Nessuna chiamata all'AI;
+- **Serie diverse** (altre foto, testi incollati, nomi a caso come "3b06c786-image.jpg"): il modello del piano dice dopo quale pagina
+  va ognuna, guardando numeri, figure, inizio e fine (compito `schema_pagine`, circa 0,1 centesimi). Dentro una serie non può
+  cambiare niente e nessuna pagina si perde. Se la risposta non è usabile resta la fila dei nomi; se i nomi sono a caso lo schema si
+  ordina come prima;
+- **Le parti e i punti dentro ognuna** vanno dove il libro ne parla: conta la pagina di mezzo fra quelle dei loro punti, così un
+  rimando lontano non le sposta. Una parte di cui il libro non parla (solo negli appunti, per esempio) resta dopo quella che aveva
+  davanti. Foto, cartine e disegni seguono la loro parte;
+- **Un altro ordine chiesto nelle indicazioni** vince: "in ordine cronologico", "segui l'ordine della dispensa", "parti da Lisippo".
+  Senza pagine di tipo `libro` si ordina come prima;
+- in `lettura.json`: `"ordine": "libro"` con `"pagine"` (gli id dei materiali in fila), oppure `"ordine": "chiesto"`. Gli schemi già
+  fatti non cambiano: Modifica riscrive o toglie parti, non le sposta.
 
 ## 19. "Non ho capito"
 `POST /api/chiarimenti` `{"materia_id": 7, "schema_id": 3, "sezione": 2, "passaggio": "testo del paragrafo", "domanda": "cosa vuol dire chiasmo?"}`
@@ -1111,7 +1146,8 @@ chiede solo di mettere un'immagine si scarta. `cambiate` comprende le parti con 
 entrato e che cosa manca ("Ho aggiunto 2 cartine: Lega lombarda e Regno di Sicilia. Non ho trovato una cartina giusta per: …").
 Se la richiesta era solo di immagini e non se ne trova nessuna, la modifica va in `errore` e lo schema resta com'era (Riprova le
 cerca da capo). Con sole immagini `schema_cambiato` dei riassunti e delle mappe non cambia. I numeri delle immagini non si
-riusano: la versione di prima continua a trovare le sue. Togliere una foto si fa con `DELETE …/immagini/{n}`.
+riusano: la versione di prima continua a trovare le sue. Togliere una foto si fa con `DELETE …/immagini/{n}`. "Una foto per ogni
+scheda" ne cerca una per ogni parte che non ce l'ha (18.3); fino al server 1.12.0 ne aggiungeva una sola.
 
 **Disegni (server 1.12.0).** Lo stesso vale per grafici e disegni (18.2): il piano scrive `"disegni": [{"n": 5, "azione": "aggiungi" |
 "cambia" | "togli", "quale": 2, "che_cosa": "…"}]`, Lectio li fa uno per uno leggendo la parte (già riscritta, se cambia anche il

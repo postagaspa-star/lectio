@@ -7,7 +7,9 @@ geografiche (cartine.py): sempre nelle materie di storia, nelle altre se le indi
 
 Dalla 1.3.1 il piano non parte più da un pezzo del materiale scelto per somiglianza col titolo:
 il modello piccolo legge TUTTO il materiale a gruppi e segna i punti da sapere, il piano li
-distribuisce tutti nelle parti, e quello che manca si aggiunge nella sua parte, non in fondo."""
+distribuisce tutti nelle parti, e quello che manca si aggiunge nella sua parte, non in fondo.
+
+Dalla 1.13.0 le parti seguono l'ordine del libro (ordine_libro.py): lo mette il codice, sulle pagine rimesse in fila."""
 
 import json
 import logging
@@ -19,7 +21,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import ai, cartine, clock, controllo, db, disegni, immagini, lampo, memoria, prompt_studio, regole, stile
+from . import ai, cartine, clock, controllo, db, disegni, immagini, lampo, memoria, ordine_libro, prompt_studio, regole, stile
 from . import scheda as schede
 from .cartella import Cartella
 from .lezione import Annullata, ErroreLezione
@@ -42,6 +44,8 @@ TOKEN_PIANO = 8000  # la lunghezza del piano dipende dai concetti dei documenti:
 TOKEN_TABELLA = 3000
 TOKEN_MAPPA = 6000
 TOKEN_CORREZIONI = 3000
+TOKEN_PAGINE = 4000  # l'ordine del libro: una riga per pagina
+TOKEN_FOTO = 4000  # una foto per ogni opera: fino a 40 soggetti
 PUNTI_MASSIMI = 500
 FONTI_PER_SEZIONE = 14
 # Le parole di una parte crescono con i punti che deve spiegare, dentro dei limiti per livello.
@@ -61,11 +65,15 @@ _PAROLE_VUOTE = {"della", "delle", "dello", "degli", "nella", "nelle", "negli", 
                  "tutte", "loro", "esser", "stato", "stata", "fino", "verso", "senza", "oltre", "ogni", "parte"}
 
 
-def quante_immagini(livello: str, indicazioni: str | None) -> int:
-    """Poche di base; un numero o "tante foto" nelle indicazioni cambia le cose."""
+def quante_immagini(livello: str, indicazioni: str | None, parti: int = 0) -> int:
+    """Poche di base; un numero, "tante foto" o "una foto per ogni opera" nelle indicazioni cambiano le cose.
+    `parti`: quante ne ha (o ne avrà) lo schema, per quando ce ne vuole una per ognuna."""
     testo = (indicazioni or "").lower()
     if re.search(r"\b(?:senza|niente|nessuna)\s+(?:immagin\w+|foto)\b", testo):
         return 0
+    ognuna = cartine.foto_per_ognuna(testo)
+    if ognuna:
+        return min(IMMAGINI_MASSIME, ognuna * parti if parti else IMMAGINI_TANTE)
     m = re.search(r"(\d{1,3})\s+(?:immagin\w+|foto|illustrazion\w+)\b", testo)
     if m:
         return min(IMMAGINI_MASSIME, int(m.group(1)))
@@ -250,6 +258,75 @@ def foto_valide(lista, n_sezioni: int, parole: set[str]) -> list[dict]:
     return foto
 
 
+def parte_della_foto(sezioni: list[dict], detta: int, soggetto: str) -> int:
+    """L'indice della parte dove va una foto. Di solito è quella detta dal modello, ma il piano cambia ordine dopo e nello schema 22
+    l'Altare di Pergamo era finito nella parte della Nike: vince la parte che ha quel nome nel titolo, poi quella che ne parla."""
+    detta = max(0, min(len(sezioni) - 1, detta))
+    parole, titoli = cartine._parole(soggetto), [cartine._parole(s["titolo"]) for s in sezioni]
+    if not parole:
+        return detta
+    intere = [i for i, t in enumerate(titoli) if parole <= t]
+    if intere:
+        return detta if detta in intere else intere[0]
+    if cartine.citata(sezioni[detta]["blocchi"], soggetto) is not None:
+        return detta
+    simili = [i for i, t in enumerate(titoli) if t and t <= parole]  # "Altare di Zeus a Pergamo" nella parte "Altare di Pergamo"
+    if simili:
+        return detta if detta in simili else max(simili, key=lambda i: len(titoli[i]))
+    return next((i for i, s in enumerate(sezioni) if cartine.citata(s["blocchi"], soggetto) is not None), detta)
+
+
+def cerca_foto_ognuna(ctx, chiedi, *, stato: dict, salva, aggiungi, trovate, argomento: str, parti: list[dict], richiesta: str,
+                      per_ognuna: int, parole: set[str], avanza, materia_id, riferimento, prima) -> list[str]:
+    """Una foto per ogni opera, scheda, autore… (1.13.0), in due giri: nel secondo si ricercano con altre parole quelle non trovate e
+    le parti rimaste senza. `stato` si salva a ogni passo (un Riprova riparte da lì); `trovate()` sono le foto che lo schema ha,
+    `aggiungi(voce, trovata, escluse)` ne mette una. Torna i nomi di quelle che mancano."""
+    stato.setdefault("giro", 0)
+    stato.setdefault("mancate", [])
+    come_sezioni = [{"titolo": p["titolo"], "blocchi": [{"tipo": "paragrafo", "testo": p["testo"]}]} for p in parti]
+    posti = {p["n"]: i for i, p in enumerate(parti)}
+    while stato["giro"] < 2:
+        if stato.get("voci") is None:
+            con_foto = Counter(f["sezione"] for f in trovate())
+            nomi = {f["soggetto"].casefold() for f in trovate()}
+            mancate = [m for m in stato["mancate"] if m["soggetto"].casefold() not in nomi]
+            scelte = [p for p in parti if stato["giro"] == 0 or con_foto[p["n"]] < per_ognuna or p["n"] in {m["sezione"] for m in mancate}]
+            if not scelte:
+                break
+            avanza(len(trovate()), 0, "Scelgo le foto")
+            con_le_sue = [{**p, "foto": [f["soggetto"] for f in trovate() if f["sezione"] == p["n"]]} for p in scelte]
+            try:
+                o = chiedi("schema_immagini", prompt_studio.messaggi_foto_ognuna(argomento, con_le_sue, richiesta, per_ognuna, mancate),
+                           lambda x: [] if isinstance(x.get("immagini"), list) else ['serve "immagini"'], TOKEN_FOTO, "Schema · foto da cercare", {})
+            except RispostaNonUsabile:
+                o = {"immagini": []}
+            voci, viste = [], set(nomi)
+            for f in foto_valide(o["immagini"], max(posti, default=1), parole):
+                if f["sezione"] not in posti or (per_ognuna == 1 and f["soggetto"].casefold() in viste):
+                    continue
+                viste.add(f["soggetto"].casefold())
+                # Un'opera nominata in due parti sta in quella che ha il suo nome, non nella prima che la cita.
+                voci.append({**f, "sezione": parti[parte_della_foto(come_sezioni, posti[f["sezione"]], f["soggetto"])]["n"]})
+            stato["voci"], stato["totale"] = voci, min(IMMAGINI_MASSIME, len(trovate()) + len(voci))
+            salva()
+        while stato["voci"] and len(trovate()) < IMMAGINI_MASSIME:
+            avanza(len(trovate()), stato["totale"], f"Cerco le foto, {min(len(trovate()) + 1, stato['totale'])} di {stato['totale']}")
+            voce = stato["voci"].pop(0)
+            escluse = {f["url"] for f in trovate() if f.get("url")}
+            trovata = immagini.trova_foto(ctx, voce["soggetto"], voce["ricerca"], escluse, materia_id=materia_id, riferimento=riferimento, prima=prima)
+            if trovata is not None:
+                aggiungi(voce, trovata, escluse)
+            else:
+                stato["mancate"].append(voce)
+            salva()
+        stato["voci"], stato["giro"] = None, stato["giro"] + 1
+        salva()
+    nomi, con_foto = {f["soggetto"].casefold() for f in trovate()}, {f["sezione"] for f in trovate()}
+    perse = [m["soggetto"] for m in stato["mancate"] if m["soggetto"].casefold() not in nomi]
+    dette = {m["sezione"] for m in stato["mancate"]}
+    return list(dict.fromkeys(perse + [p["titolo"] for p in parti if p["n"] not in con_foto and p["n"] not in dette]))
+
+
 def valida_piano(o: dict) -> list[str]:
     errori = []
     if not isinstance(o.get("titolo"), str) or not o["titolo"].strip():
@@ -401,6 +478,14 @@ def normalizza_piano(o: dict, lettura: dict, punti: list[dict], forma: str, mass
     grezze = assegna(o, punti, argomenti, forma, massimo)
     ordine_parti, unita = correggi(grezze, correzioni, len(argomenti)) if correzioni else (list(range(len(grezze))), {})
     ordine = {b["id"]: j for j, b in enumerate(lettura["brani"])}
+    dove = ordine_libro.posti(lettura)
+    if dove:  # contratto 18.4: l'ordine del libro lo mette il codice, per le parti e per gli argomenti dentro ognuna
+        def posto(quali: list[int]) -> tuple[int, int] | None:
+            return ordine_libro.posto_dei_punti([i for a in quali for i in argomenti[a]["indici"]], punti, dove)
+
+        ordine_parti = ordine_libro.in_fila([k for k in ordine_parti if grezze[k]["argomenti"]], lambda k: posto(grezze[k]["argomenti"]))
+        for g in grezze:
+            g["argomenti"] = ordine_libro.in_fila(g["argomenti"], lambda a: posto([a]))
     sezioni, nuovo_numero = [], {}
     for k in ordine_parti:
         g = grezze[k]
@@ -566,10 +651,41 @@ class PreparazioneSchema:
         if not brani:
             raise ErroreLezione("Nel materiale scelto non ho trovato testo da usare: aggiungi il libro, gli appunti o le verifiche, poi riprova.")
         brani = memoria.senza_doppioni(brani)  # la stessa pagina fotografata due volte si legge una volta
+        brani, libro = self._nell_ordine_del_libro(brani)
         self.c.scrivi("lettura.json", {"argomento": self.riga["argomento"], "indicazioni": self.riga["indicazioni"],
                                        "materia": {"nome": self.riga["materia_nome"], "prof": self.riga["materia_prof"]},
-                                       "evento": evento, "brani": brani,
+                                       "evento": evento, "brani": brani, **libro,
                                        "scheda": regole.adatta(scheda, self.riga["argomento"], self.riga["indicazioni"], brani if ristretti else ())})
+
+    def _nell_ordine_del_libro(self, brani: list[dict]) -> tuple[list[dict], dict]:
+        """Contratto 18.4: le pagine del libro in fila (ordine_libro.py), così punti e parti seguono il libro. Il modello serve
+        solo quando ci sono serie diverse da incastrare. Torna i pezzi riordinati e quello che va in lettura.json."""
+        miei = {b["materiale_id"] for b in brani if b["tipo"] == "libro"}
+        if not miei:
+            return brani, {}
+        with db.aperta(self.ctx.settings.db_path) as conn:
+            materiali = {r["id"]: dict(r) for r in conn.execute(
+                "SELECT id, nome_file, testo FROM materiali WHERE materia_id = ? AND tipo = 'libro'", (self.riga["materia_id"],))
+                if r["id"] in miei}
+        serie = ordine_libro.in_serie(list(materiali.values()))
+        pagine = [i for g in serie for i in g]
+        if ordine_libro.altro_ordine(self.riga["indicazioni"]):
+            return ordine_libro.rimetti(brani, pagine), {"ordine": ordine_libro.CHIESTO}
+        if len(serie) > 1:
+            self.avanza("lettura", frase="Metto in ordine le pagine del libro")
+            gruppi = [[ordine_libro.indizi(materiali[i]) for i in g] for g in serie]
+            try:
+                if len(pagine) > ordine_libro.PAGINE_MASSIME:
+                    raise RispostaNonUsabile("troppe pagine")
+                o = self._chiedi("schema_pagine", prompt_studio.messaggi_schema_pagine(
+                    self.riga["argomento"], self.riga["materia_nome"], gruppi, ordine_libro.principale(serie)), self.ctx.settings.modello_piano,
+                    ordine_libro.valida, TOKEN_PAGINE, "Schema · ordine del libro", {"pagine": len(pagine)})
+                pagine = ordine_libro.incastrate(serie, o)
+            except RispostaNonUsabile:
+                log.warning("schema %s: ordine delle pagine non controllato, resta quello dei nomi dei file", self.id)
+                if ordine_libro.nomi_a_caso(list(materiali.values())):
+                    return brani, {}  # non c'è niente su cui basarsi: lo schema si ordina come prima
+        return ordine_libro.rimetti(brani, pagine), {"ordine": ordine_libro.LIBRO, "pagine": pagine}
 
     def _mappa(self) -> None:
         """Il modello piccolo legge tutto il materiale, un gruppo alla volta, e segna i punti da sapere."""
@@ -604,6 +720,8 @@ class PreparazioneSchema:
         minimo, massimo = numero_sezioni(sum(len(b["testo"]) for b in lettura["brani"]), livello)
         minimo, massimo = max(1, min(minimo, len(argomenti))), max(1, min(massimo, len(argomenti)))
         immagini = quante_immagini(livello, lettura.get("indicazioni"))
+        if cartine.foto_per_ognuna(lettura.get("indicazioni")):
+            immagini = IMMAGINI_PER_LIVELLO[livello]  # una per ogni opera: si scelgono dopo, sulle parti scritte (vedi _foto)
         primo = self.c.leggi("piano-primo.json")
         if primo is None:
             primo = self._chiedi("schema_piano", prompt_studio.messaggi_schema_piano(
@@ -827,6 +945,10 @@ class PreparazioneSchema:
             stato["candidati"] = []
         cartella_foto = self.c.file("immagini")
         cartella_foto.mkdir(parents=True, exist_ok=True)
+        per_ognuna = cartine.foto_per_ognuna(self.riga["indicazioni"])
+        if per_ognuna and voluti and self.ctx.foto is not None:
+            self._foto_ognuna(stato, piano, per_ognuna)
+            return
         cercati = 0
         while len(stato["foto"]) < voluti:
             if not stato["candidati"]:
@@ -856,6 +978,27 @@ class PreparazioneSchema:
                 quante = len(stato["foto"])
                 stato["avvisi"] = ["Non ho trovato foto sicure per questo schema." if quante == 0
                                    else f"Ho trovato solo {quante} {'foto sicura' if quante == 1 else 'foto sicure'} su {voluti}."]
+        self.c.scrivi("immagini.json", stato)
+
+    def _foto_ognuna(self, stato: dict, piano: dict, per_ognuna: int) -> None:
+        """Una foto per ogni opera o per ogni scheda: si sceglie guardando le parti già scritte, con il loro numero definitivo."""
+        lettura = self.c.leggi("lettura.json")
+        sezioni = self._scritte(piano, bool((self.c.leggi("copertura.json") or {}).get("extra")))
+        parti = [{"n": n, "titolo": s["titolo"], "testo": testo_di([s])[len(s["titolo"]):].strip()} for n, s in enumerate(sezioni, start=1)]
+        stato["candidati"] = []
+
+        def aggiungi(voce: dict, trovata: dict, escluse: set[str]) -> None:
+            n = len(stato["foto"]) + 1
+            self.c.file(f"immagini/{n}.jpg").write_bytes(trovata["jpeg"])
+            stato["foto"].append({"n": n, **voce, "credito": trovata["credito"], "url": trovata["url"], "provate": sorted(escluse)})
+
+        mancano = cerca_foto_ognuna(
+            self.ctx, self._chiedi_cartine, stato=stato.setdefault("ognuna", {}), salva=lambda: self.c.scrivi("immagini.json", stato),
+            aggiungi=aggiungi, trovate=lambda: stato["foto"], argomento=lettura["argomento"], parti=parti, richiesta=self.riga["indicazioni"],
+            per_ognuna=per_ognuna, parole=_vocabolario(lettura, (testo_di(sezioni),)), materia_id=self.riga["materia_id"],
+            riferimento=self.riferimento, prima=self.controlla,
+            avanza=lambda fatte, totale, frase: self.avanza("immagini", fatte, totale, frase))
+        stato["avvisi"] = [f"Non ho trovato una foto giusta per: {cartine.elenco(mancano)}."] if mancano else []
         self.c.scrivi("immagini.json", stato)
 
     def _cartine(self) -> None:
@@ -917,12 +1060,17 @@ class PreparazioneSchema:
         gia_messe: dict[int, int] = {}
         for f in foto["foto"]:
             indice = max(0, min(len(sezioni) - 1, f["sezione"] - 1))
+            if not f.get("cartina"):
+                indice = parte_della_foto(sezioni, indice, f["soggetto"])
             blocchi = sezioni[indice]["blocchi"]
             if f.get("cartina"):
                 blocchi.insert(cartine.posto(blocchi, f["soggetto"]), blocco_immagine(f))
                 continue
             prima = gia_messe.get(indice, 0)
             gia_messe[indice] = prima + 1
+            if cartine.citata(blocchi, f["soggetto"]) is not None:
+                blocchi.insert(cartine.posto(blocchi, f["soggetto"]), blocco_immagine(f))  # dopo il pezzo che ne parla
+                continue
             # In ordine, con il testo in mezzo quando ce n'è: non tutte ammucchiate nello stesso punto.
             blocchi.insert(min(1 + 2 * prima, len(blocchi)), blocco_immagine(f))
         usate: dict[str, dict] = {}

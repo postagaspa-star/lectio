@@ -81,6 +81,38 @@ def foto_chieste(testo: str | None) -> bool:
     return bool(_FOTO.search(testo or "")) and not _SENZA.search(testo or "")
 
 
+# "Una foto per ogni opera", "un'immagine per scheda", "ogni capitolo con la sua foto" (1.13.0: lo schema 22 ne aveva 3 su 18 parti).
+_FIGURA = r"(?:immagin[ei]|foto(?:grafi[ae])?|illustrazion[ei]|figur[ae])"
+_QUANTA = r"(\d{1,2}|un[oa]?|due|tre|quattro)(?:\s+|\s*['’]\s*)(?:\w+\s+)?"
+_OGNI = r"(?:ogni|ciascun[oa]?|tutt[ei]\s+(?:le|i|gli))"
+_NON_COSE = r"(?:pagin|document|material|file|lezion|appunt|slide|dispens|volta)"  # "le foto di tutte le pagine" sono quelle del libro
+_COSA = (r"(?:oper[ae]|sched[ae]|part[ei]|capitol[oi]|sezion[ei]|argoment[oi]|autor[ei]|autric[ei]|artist[aei]|scultor[ei]|pittor[ei]|scultur[ae]|"
+         r"statu[ae]|quadr[oi]|dipint[oi]|monument[oi]|edifici[o]?|personaggi[o]?|filosof[oi]|paragraf[oi]|concett[oi]|popol[oi]|luog[oh]i?)")
+_PER_OGNUNA = (
+    re.compile(rf"\b(?:{_QUANTA})?{_FIGURA}\b[^.;:!?\n]{{0,30}}?\b(?:(un[oa]|due|tre|quattro|\d)\s+)?(?:(?:per|di|a|in|su|x)\s+(?:{_OGNI}\s+(?!{_NON_COSE})|ognun[oa]\b|ciascun[oa]\b)|"
+               rf"ciascun[oa]\b(?!\s+{_NON_COSE}))", re.I),
+    re.compile(rf"\b{_QUANTA}{_FIGURA}\s+(?:per|x|a(?!\s+parte))\s+{_COSA}\b", re.I),
+    re.compile(rf"\b{_OGNI}\s+{_COSA}\b[^.;!?\n]{{0,60}}?\b(?:{_QUANTA}|la\s+sua\s+){_FIGURA}\b", re.I),
+)
+_A_PAROLE = {"due": 2, "tre": 3, "quattro": 4}
+
+
+def foto_per_ognuna(testo: str | None) -> int:
+    """Quante foto per ogni opera (o scheda, autore, parte…) chiede lo studente; 0 se non le chiede così."""
+    testo = testo or ""
+    if _SENZA.search(testo):
+        return 0
+    trovati = [m for r in _PER_OGNUNA for m in r.finditer(testo)]
+
+    def quante(m: re.Match) -> int:
+        # In "16 foto, una per ogni opera" vale "una"; un numero grande è il totale, non quante per ciascuna.
+        detta = (m.group(m.lastindex) if m.lastindex else "").lower()
+        numero = int(detta) if detta.isdigit() else _A_PAROLE.get(detta, 1)
+        return numero if 1 <= numero <= 4 else 1
+
+    return max((quante(m) for m in trovati), default=0)
+
+
 def _numero(testo: str, cosa: str) -> int | None:
     m = re.search(rf"(\d{{1,3}})\s+(?:\w+\s+)?(?:{cosa})", testo, re.I)
     return int(m.group(1)) if m else None
@@ -112,7 +144,7 @@ def volute(o: dict, richiesta: str) -> dict:
     carte, foto = chieste(richiesta) and not togliere, foto_chieste(richiesta) and not togliere
     if dette is None:
         return {"cartine": carte, "foto": foto and not carte}
-    return {"cartine": dette.get("cartine") is True or carte, "foto": dette.get("foto") is True}
+    return {"cartine": dette.get("cartine") is True or carte, "foto": dette.get("foto") is True or (foto and foto_per_ognuna(richiesta) > 0)}
 
 
 def solo_immagini(compito: str | None) -> bool:
@@ -469,11 +501,14 @@ def aggiunte(nomi_cartine: list[str], nomi_foto: list[str]) -> str:
 
 def avvisi(mancate: list[dict]) -> list[str]:
     """Quello che manca, detto con i nomi."""
-    no = [m["nome"] for m in mancate if not m.get("motivo")]
+    foto = [m["nome"] for m in mancate if m.get("foto")]
+    no = [m["nome"] for m in mancate if not m.get("motivo") and not m.get("foto")]
     dopo = [m["nome"] for m in mancate if m.get("motivo")]
     uscita = []
     if no:
         uscita.append(f"Non ho trovato una cartina giusta per: {elenco(no)}.")
     if dopo:
         uscita.append(f"Wikipedia non rispondeva e manca la cartina di: {elenco(dopo)}. Chiedila più tardi con Modifica.")
+    if foto:
+        uscita.append(f"Non ho trovato una foto giusta per: {elenco(foto)}.")
     return uscita
