@@ -35,8 +35,8 @@ android {
         targetSdk = 35
         // Nuova versione = nuovo versionCode, altrimenti l'aggiornamento
         // automatico (GET /api/versione) non la propone.
-        versionCode = 12
-        versionName = "2.1.0"
+        versionCode = 13
+        versionName = "2.1.1"
     }
 
     signingConfigs {

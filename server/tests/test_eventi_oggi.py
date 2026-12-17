@@ -78,6 +78,7 @@ def test_esito_con_domande_di_altre_lezioni(client, auth, servizi):
 def test_oggi(client, auth, servizi, orologio):
     vuoto = client.get("/api/oggi", headers=auth).json()
     assert vuoto["oggi"] == "2026-10-27" and vuoto["prossima"] is None and vuoto["riprendi"] is None
+    assert vuoto["prossime"] == []
     assert vuoto["da_raccontare"] == [] and vuoto["piu_avanti"] == [] and vuoto["modalita_prova"] is True
     assert vuoto["spesa"] == {"speso_eur": 0.0, "tetto_eur": 2.0, "percentuale": 0, "si_azzera_il": "2026-11-01",
                               "avviso": False}
@@ -94,7 +95,7 @@ def test_oggi(client, auth, servizi, orologio):
     o = client.get("/api/oggi", headers=auth).json()
     assert o["prossima"]["evento"]["id"] == prossimo["id"]
     assert o["prossima"]["materia"] == {"id": storia["id"], "nome": "Storia", "colore": "ambra"}
-    assert o["prossima"]["tra_giorni"] == 2
+    assert o["prossima"]["tra_giorni"] == 2 and o["prossime"] == [o["prossima"]]
     assert o["prossima"]["lezione"]["id"] == in_prep["id"] and o["prossima"]["lezione"]["stato"] == "in_coda"
     assert len(o["piu_avanti"]) == 4 and o["piu_avanti"][0]["tra_giorni"] == 7
     assert o["piu_avanti"][0]["materia"]["colore"] == "viola"

@@ -512,6 +512,13 @@
       }
       case 'senza-rete': S.forzaSenzaRete = true; S.senzaRete = true; A.disegnaStato(); await vai('#lezioni', '.riga-lezione-elenco'); await new Promise((r) => setTimeout(r, 100)); A.disegnaStato(); break;
       case 'vuota': await vai('#oggi', '.vuoto'); break;
+      // §50 Tre verifiche nello stesso giorno: schema pronto, niente di preparato, lezione pronta.
+      case 'oggi-tante': {
+        for (const id of [5, 7]) server.stato.eventi.find((e) => e.id === id).data = server.stato.eventi.find((e) => e.id === 3).data;
+        A.disegna();
+        await vai('#oggi', '[data-prossima="7"]');
+        break;
+      }
       case 'visita': {
         await vai('#oggi', '[data-visita="prossima"]');
         S.prova = true;

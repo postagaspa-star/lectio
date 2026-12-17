@@ -57,10 +57,11 @@ def oggi(conn: sqlite3.Connection = Depends(get_conn), s: Servizi = Depends(serv
     giorno = clock.oggi()
     # Dalle 13 le verifiche di oggi sono già fatte: escono da "in arrivo" ed entrano in "Dopo la verifica".
     fatte = clock.verifiche_fatte_fino()
-    futuri = conn.execute("SELECT * FROM eventi WHERE data > ? ORDER BY data, id LIMIT 5",
-                          (fatte.isoformat(),)).fetchall()
-    prossima = _voce_evento(conn, futuri[0], giorno, con_lezione=True) if futuri else None
-    piu_avanti = [_voce_evento(conn, e, giorno) for e in futuri[1:5]]
+    futuri = conn.execute("SELECT * FROM eventi WHERE data > ? ORDER BY data, id", (fatte.isoformat(),)).fetchall()
+    # 1.11.0: tutte quelle del primo giorno con verifiche, ognuna con la sua lezione e il suo schema.
+    prossime = [_voce_evento(conn, e, giorno, con_lezione=True) for e in futuri if e["data"] == futuri[0]["data"]]
+    # Dopo la prima, com'era: le app di prima mostrano solo `prossima` e devono trovare qui le altre di quel giorno.
+    piu_avanti = [_voce_evento(conn, e, giorno) for e in futuri[1:len(prossime) + 4]]
     passati = conn.execute(
         "SELECT * FROM eventi WHERE data <= ? AND data >= ? AND esito IS NULL AND racconto_nascosto_il IS NULL"
         " ORDER BY data DESC, id DESC",
@@ -78,7 +79,8 @@ def oggi(conn: sqlite3.Connection = Depends(get_conn), s: Servizi = Depends(serv
     spesa = s.cassa.riassunto(conn)
     return {
         "oggi": giorno.isoformat(),
-        "prossima": prossima,
+        "prossima": prossime[0] if prossime else None,
+        "prossime": prossime,
         "riprendi": forme.lezione(conn, r) if r else None,
         "da_raccontare": da_raccontare,
         "piu_avanti": piu_avanti,

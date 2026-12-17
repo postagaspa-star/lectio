@@ -1935,3 +1935,13 @@ Solo nelle scritte. Sotto il campo quattro pillole, una sola alla volta: **Croce
 domanda dopo, perché di solito sono di seguito; toccato di nuovo si toglie. Nell'elenco il tipo sta sotto la domanda ("Senza
 tipo" se manca: lo capisce l'AI, come prima). Un clic sulla domanda apre il foglio **Domanda**: testo, tipo, **Fatto**. Toccare
 le pillole non chiude la tastiera. In "Tipo di domande" e nella scheda del prof "Scelta multipla" ora si chiama **Crocette**.
+
+## 50. Oggi: tutte le verifiche del prossimo giorno (PC 1.7.1, app 2.1.1)
+
+Richiesta di Andrea (17/12): "fare in modo che nella Home nella sezione Prossima verifica ci siano tutte le verifiche del giorno
+successivo, non solo 1".
+
+La sezione mostra tutte le verifiche e le interrogazioni del primo giorno che ne ha (dalle 13 quelle di oggi sono fatte e si
+passa al giorno dopo): una scheda ognuna, uguale a prima, con la sua materia, il suo schema o la sua lezione e il suo pulsante.
+Con più di una l'etichetta diventa **Le prossime** e, sul PC, **Più avanti** passa nella colonna di destra, perché quella di
+sinistra è già piena. Più avanti parte dal giorno seguente. La visita guidata indica la prima scheda.

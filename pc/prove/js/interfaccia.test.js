@@ -80,6 +80,42 @@ test('Oggi: la prossima verifica con il suo schema, Riprendi, Dopo la verifica, 
   await p.aspetta(() => p.w.location.hash === '#schema/3');
 });
 
+test('Oggi: tutte le verifiche del prossimo giorno, ognuna con la sua scheda; Più avanti non le ripete', opz, async () => {
+  const p = await apri({}, null, (s) => {
+    for (const id of [5, 6]) s.esempio.stato.eventi.find((e) => e.id === id).data = '2026-10-29';
+  });
+  await p.aspetta(() => p.tutti('[data-prossima]').length === 3);
+  assert.deepEqual(p.tutti('[data-prossima]').map((x) => x.dataset.prossima), ['3', '5', '6']);
+  assert.match(p.testo(), /Le prossime/i);
+  const [storia, scienze, mate] = p.tutti('[data-prossima]');
+  assert.match(storia.textContent, /Impero romano.*giovedì 29 ottobre · scritta.*Schema pronto/);
+  assert.match(scienze.textContent, /Scienze umane.*Freud e la psicoanalisi.*giovedì 29 ottobre · orale/);
+  assert.match(mate.textContent, /Equazioni di secondo grado/);
+  // La visita guidata indica solo la prima, e le righe sotto partono dal giorno dopo.
+  assert.equal(p.tutti('[data-visita="prossima"]').length, 1);
+  assert.equal(p.tutti('[data-visita="pillola-prossima"]').length, 1);
+  assert.deepEqual(p.tutti('.riga[data-verifica]').map((x) => x.dataset.verifica), ['7']);
+  // Ogni scheda lavora sulla sua verifica.
+  p.clic(mate.querySelector('[data-azione="prepara-prossima"]'));
+  await p.aspetta(() => p.q('.nl-pillola[aria-pressed="true"]'));
+  assert.equal(p.q('#nl-argomento').value, 'Equazioni di secondo grado');
+});
+
+test('Oggi: con un server di prima, che manda una sola verifica, resta com\'era', opz, async () => {
+  const p = await apri({}, null, (s) => {
+    s.esempio.stato.eventi.find((e) => e.id === 5).data = '2026-10-29';
+    s.risposta = (m, percorso) => {
+      if (percorso !== '/server/api/oggi') return undefined;
+      const { stato, dati } = s.esempio.richiesta(m, percorso);
+      delete dati.prossime;
+      return [stato, dati];
+    };
+  });
+  await p.aspetta(() => p.q('[data-prossima]'));
+  assert.deepEqual(p.tutti('[data-prossima]').map((x) => x.dataset.prossima), ['3']);
+  assert.deepEqual(p.tutti('.riga[data-verifica]').map((x) => x.dataset.verifica), ['5', '6', '7']);
+});
+
 test('Oggi: senza schema resta la lezione già fatta; senza niente propone Prepara lo schema per quella verifica', opz, async () => {
   const p = await apri({}, null, (s) => { s.esempio.stato.schemi = s.esempio.stato.schemi.filter((x) => x.evento_id !== 3); });
   await p.aspetta(() => p.q('[data-azione="ascolta-prossima"]'));

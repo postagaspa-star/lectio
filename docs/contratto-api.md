@@ -380,15 +380,17 @@ papa, o a parole come secolo, guerra, canto: «I Comuni» resta un articolo, «V
 ```json
 {"oggi": "2026-10-28",
  "prossima": {"evento": {…Evento}, "materia": {"id":1,"nome":"Storia","colore":"ambra"}, "lezione": {…Lezione o null}, "schema": {…Schema senza contenuto, o null}, "tra_giorni": 2},
+ "prossime": [{…come prossima}, …],
  "riprendi": {…Lezione con posizione, o null},
  "da_raccontare": [{"evento": {…}, "materia": {…}}],
  "piu_avanti": [{"evento": {…}, "materia": {…}, "tra_giorni": 6}],
  "spesa": {"speso_eur": 0.80, "tetto_eur": 2.00, "percentuale": 40, "si_azzera_il": "2026-11-01", "avviso": false},
  "modalita_prova": false}
 ```
-`prossima` = l'evento futuro (o di oggi) più vicino; `riprendi` = l'ultima lezione ascoltata non finita;
-`da_raccontare` = eventi passati senza esito (vedi sotto); `piu_avanti` = i 4 eventi
-seguenti; `avviso` = spesa ≥ 80% del tetto.
+`prossime` = tutti gli eventi del primo giorno futuro (o di oggi) che ne ha, ognuno con la sua `lezione` e il suo `schema`
+(dal server 1.11.0); `prossima` = il primo di questi, per le app di prima; `riprendi` = l'ultima lezione ascoltata non finita;
+`da_raccontare` = eventi passati senza esito (vedi sotto); `piu_avanti` = gli
+eventi dopo `prossima`: gli altri dello stesso giorno (le app che leggono `prossime` li saltano) e i 4 seguenti; `avviso` = spesa ≥ 80% del tetto.
 
 Dal server 1.4.5 (richieste di Andrea del 23/11/2026):
 - **Le verifiche si fanno al mattino**: dalle 13 (ora italiana) gli eventi di oggi sono già fatti. Prima delle 13 sono

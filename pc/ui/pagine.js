@@ -66,7 +66,11 @@
           h('button', { type: 'button', class: 'pulsante testo', 'data-azione': 'visita', onclick: () => A.avviaVisita && A.avviaVisita() }, 'Prima volta? Guarda come funziona'))), h('div'));
         return;
       }
-      const sinistra = h('div', { class: 'colonna' }, schedaProssima(d.prossima, riempi));
+      // §50 Tutte le verifiche del primo giorno (un server di prima ne manda una sola).
+      const prossime = Array.isArray(d.prossime) ? d.prossime : d.prossima ? [d.prossima] : [];
+      const gia = new Set(prossime.map((x) => x.evento && x.evento.id));
+      const piuAvanti = (d.piu_avanti || []).filter((x) => !gia.has(x.evento.id));
+      const sinistra = h('div', { class: 'colonna' }, sezioneProssime(prossime, riempi));
       const destra = h('div', { class: 'colonna' });
       if (d.riprendi) destra.append(schedaRiprendi(d.riprendi));
       // §31.1 Tra Riprendi e Dopo la verifica.
@@ -74,24 +78,27 @@
       if (d.lampo) destra.append(A.schedaLampo(d.lampo.da_fare, d.lampo.minuti, () => { if (A.visitaEvento) A.visitaEvento('lampo-apri'); A.apriLampo({ soloVerifiche: true }); }));
       for (const x of d.da_raccontare || []) destra.append(schedaRacconta(x, riempi));
       // Più avanti sotto la prossima se a destra c'è già qualcosa (le due colonne restano in equilibrio).
-      if ((d.piu_avanti || []).length) (destra.childElementCount ? sinistra : destra).append(sezionePiuAvanti(d.piu_avanti));
+      if (piuAvanti.length) (destra.childElementCount && prossime.length < 2 ? sinistra : destra).append(sezionePiuAvanti(piuAvanti));
       if (!destra.childElementCount) destra.append(h('div'));
       svuota(corpo, sinistra, destra);
       // Una lezione o uno schema in preparazione: si chiede ogni 20 secondi (§11).
       const inCorso = (x) => x && ['in_coda', 'in_preparazione'].includes(x.stato);
-      if (d.prossima && (inCorso(d.prossima.schema) || (!d.prossima.schema && inCorso(d.prossima.lezione)))) ripeti(vivo, riempi, T.preparazione);
+      if (prossime.some((x) => inCorso(x.schema) || (!x.schema && inCorso(x.lezione)))) ripeti(vivo, riempi, T.preparazione);
       if (A.visitaDopoDisegno) A.visitaDopoDisegno();
     }
     S.aggiornaPagina = riempi;
     await riempi();
   };
 
-  function schedaProssima(p, riempi) {
-    if (!p) {
-      return h('div', { class: 'sezione' }, h('span', { class: 'etichetta' }, 'La prossima'),
-        h('div', { class: 'scheda rilievo vuoto' }, h('p', null, 'Nessuna verifica in arrivo'),
+  function sezioneProssime(lista, riempi) {
+    return h('div', { class: 'sezione' }, h('span', { class: 'etichetta' }, lista.length > 1 ? 'Le prossime' : 'La prossima'),
+      lista.length ? lista.map((p, i) => schedaProssima(p, riempi, i === 0))
+        : h('div', { class: 'scheda rilievo vuoto' }, h('p', null, 'Nessuna verifica in arrivo'),
           h('button', { type: 'button', class: 'pulsante tenue', onclick: () => A.vai('#materie') }, 'Apri le materie')));
-    }
+  }
+
+  /** Una verifica del prossimo giorno. La visita guidata indica la prima. */
+  function schedaProssima(p, riempi, prima) {
     const m = A.materiaDi(p.materia && p.materia.id) || p.materia;
     const ev = p.evento || {};
     const lez = p.lezione;
@@ -117,16 +124,14 @@
         h('span', { class: 'frase' }, f.inCoda ? 'In coda: parte appena finisce l\'altra' : (lez.avanzamento && lez.avanzamento.frase) || (corso ? corso.nome : 'In preparazione')),
         A.barra(f.percentuale, 'spessa')));
     }
-    return h('div', { class: 'sezione' },
-      h('span', { class: 'etichetta' }, 'La prossima'),
-      h('div', { class: 'scheda rilievo prossima ' + A.classeMateria(m.colore), 'data-visita': 'prossima' },
-        h('div', { class: 'alto' }, A.pillolaMateria(m, () => { if (A.visitaEvento) A.visitaEvento('apri-materia'); A.vai('#materia/' + m.id); }, { 'data-visita': 'pillola-prossima' }),
-          h('span', { class: 'quando' }, L.quando(p.tra_giorni)),
-          h('button', { type: 'button', class: 'tondo piccolo modifica-prossima', 'aria-label': 'Modifica la verifica', title: 'Modifica', 'data-azione': 'modifica-verifica', onclick: () => A.apriVerifica(ev, m) }, icona('matita'))),
-        h('div', { stile: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-          h('span', { class: 'titolo-grande' }, titoloEvento(ev, m)),
-          h('span', { class: 'secondario' }, L.dataLunga(ev.data) + ' · ' + (ev.tipo === 'orale' ? 'orale' : 'scritta'))),
-        stato));
+    return h('div', { class: 'scheda rilievo prossima ' + A.classeMateria(m.colore), 'data-prossima': String(ev.id), 'data-visita': prima ? 'prossima' : null },
+      h('div', { class: 'alto' }, A.pillolaMateria(m, () => { if (A.visitaEvento) A.visitaEvento('apri-materia'); A.vai('#materia/' + m.id); }, prima ? { 'data-visita': 'pillola-prossima' } : {}),
+        h('span', { class: 'quando' }, L.quando(p.tra_giorni)),
+        h('button', { type: 'button', class: 'tondo piccolo modifica-prossima', 'aria-label': 'Modifica la verifica', title: 'Modifica', 'data-azione': 'modifica-verifica', onclick: () => A.apriVerifica(ev, m) }, icona('matita'))),
+      h('div', { stile: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+        h('span', { class: 'titolo-grande' }, titoloEvento(ev, m)),
+        h('span', { class: 'secondario' }, L.dataLunga(ev.data) + ' · ' + (ev.tipo === 'orale' ? 'orale' : 'scritta'))),
+      stato);
   }
 
   /** Lo schema della prossima verifica: pronto (Apri lo schema), in preparazione (frase e barra), non riuscito (Riprova). */

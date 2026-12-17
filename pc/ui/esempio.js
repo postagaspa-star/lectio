@@ -988,7 +988,6 @@
     const tra = (data) => Math.round((new Date(data + 'T00:00:00') - new Date(s.oggi + 'T00:00:00')) / 86400000);
     const oggi = () => {
       const futuri = s.eventi.filter((e) => tra(e.data) >= 0).sort((a, b) => a.data.localeCompare(b.data));
-      const p = futuri[0] || null;
       const lezioneDi = (e) => {
         const l = e && e.lezione_id ? s.lezioni.find((x) => x.id === e.lezione_id) : null;
         if (l) avanza(l);
@@ -1005,12 +1004,16 @@
         || s.simulate.some((x) => x.evento_id === e.id && ['pronta', 'in_corso', 'in_correzione', 'corretta'].includes(x.stato));
       const ascoltate = s.lezioni.filter((l) => l.stato === 'pronta' && l.ascolto && l.ascolto.posizione_s > 0 && !l.ascolto.finita)
         .sort((a, b) => String(b.ascolto.aggiornato_il).localeCompare(String(a.ascolto.aggiornato_il)));
+      // Come il server 1.11.0: tutte quelle del primo giorno con verifiche.
+      const prossime = futuri.filter((e) => e.data === futuri[0].data)
+        .map((p) => ({ evento: copia(p), materia: breve(materia(p.materia_id)), lezione: lezioneDi(p), schema: schemaDi(p), tra_giorni: tra(p.data) }));
       return {
         oggi: s.oggi,
-        prossima: p ? { evento: copia(p), materia: breve(materia(p.materia_id)), lezione: lezioneDi(p), schema: schemaDi(p), tra_giorni: tra(p.data) } : null,
+        prossima: prossime[0] || null,
+        prossime,
         riprendi: ascoltate[0] ? listaLezione(ascoltate[0]) : null,
         da_raccontare: s.eventi.filter((e) => tra(e.data) < 0 && tra(e.data) >= -30 && !e.esito && !e._nascosto && (tra(e.data) >= -7 || preparato(e))).map((e) => ({ evento: copia(e), materia: breve(materia(e.materia_id)) })),
-        piu_avanti: futuri.slice(1, 5).map((e) => ({ evento: copia(e), materia: breve(materia(e.materia_id)), tra_giorni: tra(e.data) })),
+        piu_avanti: futuri.slice(1, prossime.length + 4).map((e) => ({ evento: copia(e), materia: breve(materia(e.materia_id)), tra_giorni: tra(e.data) })),
         spesa: Object.assign(spesa(), { avviso: s.spesa.speso_eur >= 0.8 * s.spesa.tetto_eur }),
         lampo: { da_fare: s.lampo.filter((c) => c.per_verifica).length, minuti: Math.ceil(s.lampo.filter((c) => c.per_verifica).length * 20 / 60) },
         modalita_prova: false,

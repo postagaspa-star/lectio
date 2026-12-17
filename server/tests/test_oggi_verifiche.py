@@ -51,6 +51,31 @@ def test_le_verifiche_di_oggi_sono_fatte_dalle_13_e_il_racconto_si_chiude(client
     assert client.post("/api/eventi/9999/nascondi-racconto", headers=auth).status_code == 404
 
 
+def test_tutte_le_verifiche_del_prossimo_giorno(client, auth, servizi, orologio):
+    """17/12/2026: se quel giorno ce n'è più di una, Oggi le mostra tutte, ognuna con la sua lezione."""
+    storia = crea_materia(client, auth)
+    aggiungi_testo(client, auth, storia["id"])
+    altre = [crea_materia(client, auth, nome, "Bianchi", colore="blu") for nome in ("Fisica", "Arte", "Inglese", "Latino")]
+    lontane = [evento(client, auth, storia["id"], f"2026-11-0{n}") for n in range(1, 6)]
+    di_oggi = evento(client, auth, storia["id"], "2026-10-27", argomento="Augusto")
+    domani = [evento(client, auth, m["id"], "2026-10-28", tipo=tipo)
+              for m, tipo in zip(altre + [storia], ("scritta", "orale", "scritta", "scritta", "scritta"))]
+    lez = lezione_pronta(client, auth, servizi, storia["id"], evento_id=domani[4]["id"])
+    ids = lambda voci: [x["evento"]["id"] for x in voci]  # noqa: E731
+    # Stamattina c'è quella di oggi; quelle di domani sono le prime di Più avanti.
+    o = oggi(client, auth)
+    assert ids(o["prossime"]) == [di_oggi["id"]] and ids(o["piu_avanti"]) == [e["id"] for e in domani[:4]]
+    orologio.avanza(hours=3)
+    o = oggi(client, auth)
+    assert ids(o["prossime"]) == [e["id"] for e in domani] and {x["tra_giorni"] for x in o["prossime"]} == {1}
+    assert [x["materia"]["nome"] for x in o["prossime"]] == ["Fisica", "Arte", "Inglese", "Latino", "Storia"]
+    assert [x["lezione"] and x["lezione"]["id"] for x in o["prossime"]] == [None, None, None, None, lez["id"]]
+    assert all("schema" in x for x in o["prossime"])
+    # Le app di prima vedono solo la prima: le altre di domani restano in cima a Più avanti, poi le 4 seguenti.
+    assert o["prossima"] == o["prossime"][0]
+    assert ids(o["piu_avanti"]) == [e["id"] for e in domani[1:] + lontane[:4]]
+
+
 @pagamento
 def test_la_prossima_ha_il_suo_schema_e_dopo_si_racconta_anche_con_lo_schema(client, auth, servizi, orologio):
     m = materia_pronta(client, auth, servizi)
