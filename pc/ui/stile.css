@@ -147,6 +147,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
+html { overflow: hidden; }
 body {
   margin: 0;
   background: var(--fondo);
@@ -155,7 +156,11 @@ body {
   font-size: 16px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  /* Scorrono solo .scorre, i fogli e le finestre. La pagina intera non si sposta mai, nemmeno da sola: con "hidden" il
+     browser può ancora farlo per mostrare un campo toccato o messo a fuoco, e la barra in basso finisce a metà schermo. */
+  position: relative;
   overflow: hidden;
+  overflow: clip;
 }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -215,7 +220,8 @@ svg.icona.piena { fill: currentColor; stroke: none; }
 .spesa-menu.avviso .riga-spesa { color: var(--avv-testo); }
 
 .principale { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; position: relative; }
-.scorre { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+/* relative: quello che sta dentro ed è "absolute" scorre con la pagina, invece di restare fuori in fondo. */
+.scorre { position: relative; flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
 .pagina { max-width: 1040px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 22px; }
 .fascia-stato { display: flex; justify-content: center; gap: 8px; padding: 10px 32px 0; }
 .fascia-stato:empty { display: none; }
@@ -350,7 +356,8 @@ textarea.campo { height: auto; min-height: 104px; padding: 12px 14px; line-heigh
 :root[data-tema="scuro"] .segmenti button[aria-pressed="true"] { background: #3A3A42; }
 @media (prefers-color-scheme: dark) { :root:not([data-tema="chiaro"]) .segmenti button[aria-pressed="true"] { background: #3A3A42; } }
 
-.interruttore { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; cursor: pointer; }
+/* relative: la casella vera, invisibile, resta nella sua riga (toccandola il browser la porta in vista). */
+.interruttore { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; cursor: pointer; }
 .interruttore input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .interruttore .binario { width: 46px; height: 28px; border-radius: 999px; background: var(--sup2); position: relative; flex-shrink: 0; transition: background-color .2s; }
 .interruttore .binario::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .2s; }
@@ -1279,6 +1286,9 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 .lampo-esito.quasi, .lampo-riquadro.quasi { background: var(--avv-tenue); color: var(--avv-testo); }
 .lampo-esito.giusta, .lampo-riquadro.giusta { background: var(--fatto-tenue); color: var(--fatto-testo); }
 .lampo-fine { margin: auto 0; background: var(--sup); border-radius: 22px; padding: 24px 20px; box-shadow: var(--ombra-rilievo); display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+/* Su uno schermo basso (telefono in orizzontale) il riquadro finale si scorre, altrimenti Fine resta fuori. */
+.lampo-spazio:has(> .lampo-fine) { overflow-y: auto; }
+.lampo-spazio > .lampo-fine { flex-shrink: 0; }
 .lampo-fine h2 { font-size: 24px; font-weight: 800; }
 .lampo-fine .sotto { font-size: 14px; font-weight: 500; color: var(--tenue); }
 .lampo-fine .domani { font-size: 15px; font-weight: 600; color: var(--tenue); }

@@ -1892,6 +1892,9 @@ sul telefono non vanno ("computer", "clic") e agganciano poche righe. Li mette i
 - **Navigazione:** la barra in basso della sezione 2. Sparisce nel lettore, nella verifica e con la tastiera aperta. Le
   Impostazioni dall'ingranaggio in Oggi; la spesa del mese in fondo a Oggi. Freccia in alto a sinistra nelle pagine interne.
 - **Barra di stato:** la striscia in alto prende il colore della materia.
+- **Cosa scorre (2.0.2, anche sul PC):** solo `.scorre`, i fogli e le finestre; la pagina intera mai. Un elemento
+  `position: absolute` invisibile (la casella di un interruttore) deve avere vicino un contenitore `relative`: agganciato alla
+  pagina, il browser spostava tutta l'app per mostrarlo. Da guardare sempre con elenchi lunghi (`scena=racconta-lunga`).
 - **Fogli e finestre:** salgono dal basso, titolo e X fermi in alto, **Aggiungi** fermo in basso. I menu con i puntini
   sono un foglietto in basso. Indietro chiude prima quelli.
 - **Aggiungi:** Scatta una foto (con **Scatta un'altra**), Galleria, File o zip, Appunti, Interrogazione orale. Da un'altra

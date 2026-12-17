@@ -17,6 +17,13 @@ test('l\'interfaccia del telefono si compone da quella del computer', () => {
     for (const pezzo of ['telefono.css', 'ponte.js', 'telefono.js', 'viewport-fit=cover']) assert.ok(pagina.includes(pezzo), pezzo);
     assert.ok(pagina.indexOf('ponte.js') < pagina.indexOf('logica.js'), 'il ponte si carica per primo');
     assert.ok(pagina.indexOf('telefono.js') < pagina.indexOf('avvio.js'), 'il telefono prima di avvio');
+    // App 2.0.2: toccando un interruttore in fondo a un elenco lungo saliva tutta la pagina, barra in basso compresa.
+    const stile = fs.readFileSync(path.join(dove, 'stile.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const regola = (chi) => { const r = new RegExp('(?:^|\\n)' + chi + ' \\{([^}]*)\\}').exec(stile); assert.ok(r, chi); return r[1]; };
+    assert.match(regola('html'), /overflow: hidden/);
+    assert.match(regola('body'), /position: relative;[\s\S]*overflow: clip/, 'la pagina intera non scorre mai');
+    assert.match(regola('\\.scorre'), /position: relative/);
+    assert.match(regola('\\.interruttore'), /position: relative/, 'la casella invisibile resta nella sua riga');
     for (const nome of fs.readdirSync(dove).filter((x) => x.endsWith('.js'))) {
       const testo = fs.readFileSync(path.join(dove, nome), 'utf8');
       assert.doesNotThrow(() => new Function(testo), nome);

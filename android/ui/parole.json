@@ -79,6 +79,10 @@
     [
       "Non riesco a leggerlo dal computer.",
       "Non riesco a leggerlo."
+    ],
+    [
+      "placeholder: 'Scrivi una domanda che ti ha fatto'",
+      "placeholder: 'Scrivi una domanda'"
     ]
   ],
   "visita.js": [
@@ -157,6 +161,18 @@
     [
       "Math.min(H - 54, r.y + r.h + 8));",
       "fy > r.y || tastoSu ? Math.max(su, r.y - 50) : Math.min(H - 54, r.y + r.h + 8));"
+    ]
+  ],
+  "lezione.js": [
+    [
+      "placeholder: 'Per esempio L\\'Impero romano da Augusto a Nerone'",
+      "placeholder: 'Per esempio L\\'Impero romano'"
+    ]
+  ],
+  "studio.js": [
+    [
+      "placeholder: 'Per esempio L\\'Impero romano da Augusto a Nerone'",
+      "placeholder: 'Per esempio L\\'Impero romano'"
     ]
   ]
 }

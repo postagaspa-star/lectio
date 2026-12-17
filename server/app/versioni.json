@@ -1,6 +1,6 @@
 {
   "server": "1.9.1",
-  "android": {"codice": 10, "nome": "2.0.1"},
-  "pc": {"codice": 26, "nome": "1.6.1"},
+  "android": {"codice": 11, "nome": "2.0.2"},
+  "pc": {"codice": 27, "nome": "1.6.2"},
   "nota": "Gli aggiornamenti si installano da soli: sul telefono quando lasci l'app, sul computer quando chiudi Lectio."
 }

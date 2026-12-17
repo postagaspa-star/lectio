@@ -493,6 +493,13 @@
       case 'impostazioni': await vai('#impostazioni', '.voce-imp'); break;
       case 'lezioni': await vai('#lezioni', '.riga-lezione-elenco'); break;
       case 'racconta': await vai('#racconta/4', '.domande-esito'); break;
+      // Un elenco più lungo dello schermo, come quelli veri: toccando un interruttore la pagina deve restare ferma.
+      case 'racconta-lunga': {
+        const l = server.stato.lezioni.find((x) => x.id === 9);
+        for (let i = l.domande.length; i < 37; i++) l.domande.push(Object.assign({}, l.domande[i % 2], { id: 9000 + i, n: i + 1 }));
+        await vai('#racconta/4', '.domande-esito');
+        break;
+      }
       // §8 Senza niente di preparato: le opzioni proposte.
       case 'racconta-opzioni': server.stato.eventi.find((e) => e.id === 4).lezione_id = null; await vai('#racconta/4', '[data-opzioni="tipi"]'); break;
       case 'senza-rete': S.forzaSenzaRete = true; S.senzaRete = true; A.disegnaStato(); await vai('#lezioni', '.riga-lezione-elenco'); await new Promise((r) => setTimeout(r, 100)); A.disegnaStato(); break;
