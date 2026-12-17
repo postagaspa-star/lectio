@@ -34,7 +34,7 @@ def test_in_prova_le_opzioni_ci_sono_sempre(client, auth):
     assert len(o["voci"]) >= proposte.MINIMO_VOCI and all(v["chiave"].startswith("proposta:") and v["testo"] for v in o["voci"])
     # I tipi di domanda sono fissi; le traduzioni solo nelle lingue, "altro" mai.
     assert [t["chiave"] for t in o["tipi"]] == ["tipo:aperta", "tipo:definizione", "tipo:date", "tipo:esercizio", "tipo:vero_falso",
-                                               "tipo:scelta_multipla", "tipo:collegamento"]
+                                               "tipo:scelta_multipla", "tipo:risposta_multipla", "tipo:collegamento"]
     assert o["tipi"][0]["testo"] == "Domande aperte" and o["tipi"][4]["testo"] == "Vero o falso"
     inglese = crea_materia(client, auth, "Lingua inglese", "Neri", colore="verde")
     assert "tipo:traduzione" in [t["chiave"] for t in opzioni(client, auth, evento(client, auth, inglese["id"], "2026-10-26")["id"])["tipi"]]

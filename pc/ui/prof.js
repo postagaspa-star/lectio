@@ -21,6 +21,8 @@
     else A.vai(chiave);
   }
 
+  A.tornaA = tornaA;
+
   async function materiaDellaRotta(rotta, vivo) {
     const m = A.materiaDi(rotta.id) || (await A.caricaMaterie(), A.materiaDi(rotta.id));
     if (vivo() && !m) A.vai('#materie');
@@ -88,23 +90,21 @@
 
     // Cosa è aperto resta aperto quando la pagina si aggiorna da sola.
     const aperti = new Set();
-    const tutti = { argomenti: false, fonti: false };
+    const tutti = { argomenti: false, andate: false, fonti: false };
     let dati = null;
     let disegnati = '';
     let timer = null;
 
-    // Se c'è solo il file della verifica corretta, nell'elenco delle fonti c'è già il file.
-    const raccontata = (e) => !(e.materiali || []).length || e.totale_vere > 0 || (e.tipi || []).length > 0 || !!e.voto;
     async function carica() {
       clearTimeout(timer);
-      const [r, rm, re] = await Promise.all([A.api.get(percorso(m)), A.api.get('/server/api/materie/' + m.id + '/materiale'), A.api.get('/server/api/eventi')]);
+      const [r, rm, re] = await Promise.all([A.api.get(percorso(m)), A.api.get('/server/api/materie/' + m.id + '/materiale'), A.api.get('/server/api/eventi?da=2020-01-01&materia_id=' + m.id)]);
       if (!vivo()) return;
       if (!r.ok) { svuota(stato); svuota(corpo, A.erroreConRiprova(r, carica)); disegnati = ''; return; }
       const prima = dati;
       dati = {
         sc: r.dati || {},
         file: rm.ok ? (rm.dati || []).filter((x) => DEL_PROF.includes(x.tipo)) : [],
-        racconti: re.ok ? (re.dati || []).filter((e) => e.materia_id === m.id && e.esito && raccontata(e.esito)) : [],
+        racconti: re.ok ? (re.dati || []).filter((e) => e.materia_id === m.id && e.esito).sort((a, b) => b.data.localeCompare(a.data)) : [],
       };
       const firma = JSON.stringify(dati);
       if (firma !== disegnati) { disegnati = firma; disegna(); }
@@ -122,18 +122,19 @@
         leggo ? A.messaggio('info', leggo === 1 ? 'Sto leggendo la verifica nuova.' : 'Sto leggendo ' + leggo + ' file nuovi.')
           : sc.stato === 'in_aggiornamento' ? A.messaggio('info', 'Sto aggiornando la scheda.') : null,
         sc.stato === 'errore' ? A.messaggio('errore', sc.errore || 'La scheda non si è aggiornata.', [h('button', { type: 'button', class: 'pulsante bianco', 'data-azione': 'riprova-scheda', onclick: async () => { if (await rifai(m)) carica(); } }, 'Riprova')]) : null);
-      const fonti = schedaFonti(file, racconti);
+      const fonti = schedaFonti(file);
+      const andate = schedaAndate(racconti);
       if (!L.schedaPiena(sc)) {
         // Mentre legge la prima verifica lo dice già la riga sopra.
         const lavora = leggo || sc.stato === 'in_aggiornamento';
-        svuota(corpo, lavora ? null : h('div', { class: 'scheda vuoto' }, h('p', null, 'Ancora vuota: la scrivo io quando carichi una verifica o un\'interrogazione.')), fonti);
+        svuota(corpo, lavora ? null : h('div', { class: 'scheda vuoto' }, h('p', null, 'Ancora vuota: la scrivo io quando carichi una verifica o un\'interrogazione.')), andate, fonti);
         return;
       }
       const moduli = [parteModulo(sc, 'verifiche', 'Come fa le verifiche'), parteModulo(sc, 'interrogazioni', 'Come interroga')].filter(Boolean);
       // 1.6.1 (Andrea, 16/12): prima di tutto le percentuali e gli argomenti, come fuori nella materia. Poi i dettagli.
       const cima = [schedaDomande(sc), schedaArgomenti(sc)].filter(Boolean);
       const lato = [schedaRisposte(sc), schedaNote(sc), fonti].filter(Boolean);
-      svuota(corpo, cima.length === 2 ? h('div', { class: 'prof-cima' }, cima) : cima,
+      svuota(corpo, cima.length === 2 ? h('div', { class: 'prof-cima' }, cima) : cima, andate,
         moduli.length && lato.length
           ? h('div', { class: 'prof-griglia' }, h('div', { class: 'colonna' }, moduli), h('div', { class: 'colonna' }, lato))
           : h('div', { class: 'colonna' }, moduli, lato));
@@ -211,15 +212,21 @@
       return note ? scheda('Le tue note', { 'data-parte': 'note' }, h('div', { class: 'note-mie' }, note)) : null;
     }
 
-    /** Da dove viene tutto questo: i file letti e le verifiche raccontate, dalle più recenti. */
-    function schedaFonti(file, racconti) {
-      if (!file.length && !racconti.length) return null;
-      const voci = file.map((x) => ({ data: x.data || '', el: () => A.rigaMateriale(x, m, carica) }))
-        .concat(racconti.map((e) => ({ data: e.data || '', el: () => h('button', { type: 'button', class: 'riga', 'data-racconto': String(e.id), onclick: () => A.apriVerifica(e, m, carica) }, icona('interrogazione', 'icona-tipo'),
-          h('span', { class: 'testi' }, h('span', { class: 'forte' }, A.titoloEvento(e, m)),
-            h('span', { class: 'secondario' }, 'Raccontata da te · ' + L.dataBreve(e.data) + (e.esito.voto ? ' · voto ' + e.esito.voto : '')))) })))
-        .sort((a, b) => b.data.localeCompare(a.data));
-      return scheda('Da dove viene', { 'data-parte': 'fonti' }, h('div', { class: 'prof-fonti' }, conTutti('fonti', voci.map((v) => v.el()), 'Vedi tutte')));
+    /** Com'è andata: le verifiche e le interrogazioni raccontate. Un clic riapre le risposte, da correggere (17/12). */
+    function schedaAndate(racconti) {
+      if (!racconti.length) return null;
+      return scheda('Com\'è andata', { 'data-parte': 'andate' }, h('div', { class: 'prof-fonti prof-andate' }, conTutti('andate', racconti.map((e) => h('button', { type: 'button', class: 'riga', 'data-racconto': String(e.id), onclick: () => A.vai('#racconta/' + e.id) },
+        icona(e.tipo === 'orale' ? 'interrogazione' : 'verifica', 'icona-tipo'),
+        h('span', { class: 'testi' }, h('span', { class: 'forte' }, A.titoloEvento(e, m)),
+          h('span', { class: 'secondario' }, L.dataBreve(e.data) + (e.esito.voto ? ' · voto ' + e.esito.voto : ''))),
+        icona('freccia', 'freccia-riga'))), 'Vedi tutte')));
+    }
+
+    /** Da dove viene tutto questo: i file letti, dai più recenti. */
+    function schedaFonti(file) {
+      if (!file.length) return null;
+      const righe = file.slice().sort((a, b) => (b.data || '').localeCompare(a.data || '')).map((x) => A.rigaMateriale(x, m, carica));
+      return scheda('Da dove viene', { 'data-parte': 'fonti' }, h('div', { class: 'prof-fonti' }, conTutti('fonti', righe, 'Vedi tutti')));
     }
 
     S.aggiornaPagina = carica;

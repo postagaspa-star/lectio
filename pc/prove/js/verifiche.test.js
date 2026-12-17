@@ -123,6 +123,98 @@ test('interrogazione: le opzioni sì, i tipi di domande e la verifica corretta n
   assert.ok(p.q('#voto'));
 });
 
+// --- Il tipo delle domande aggiunte e le risposte che si riaprono (17/12) ------------------------------------------
+
+const tipoAltra = (p, nome) => p.tutti('.aggiungi-domanda .tipi-altra button').find((b) => b.textContent === nome);
+const righeAltre = (p) => p.tutti('.altre-domande .riga').map((r) => [r.querySelector('.forte').textContent, (r.querySelector('.secondario') || {}).textContent]);
+
+test('ogni domanda aggiunta ha il suo tipo: si sceglie prima, si cambia dopo', opz, async () => {
+  const p = await apri('#racconta/4');
+  await p.aspetta(() => p.q('.domande-esito label') && tipoAltra(p, 'Crocette'));
+  assert.deepEqual(p.tutti('.aggiungi-domanda .tipi-altra button').map((b) => b.textContent), ['Crocette', 'Vero o falso', 'Risposta multipla', 'Aperta']);
+  p.clic(tipoAltra(p, 'Vero o falso'));
+  p.scrivi(p.q('#altre-domande'), 'The past of go is went.');
+  p.clic(azione(p, 'aggiungi-domanda'));
+  p.scrivi(p.q('#altre-domande'), 'Write about your holidays.');
+  p.clic(azione(p, 'aggiungi-domanda')); // il tipo resta scelto per quella dopo
+  p.clic(tipoAltra(p, 'Vero o falso')); // ritoccato si toglie
+  p.scrivi(p.q('#altre-domande'), 'Since o for?');
+  p.clic(azione(p, 'aggiungi-domanda'));
+  assert.deepEqual(righeAltre(p), [['The past of go is went.', 'Vero o falso'], ['Write about your holidays.', 'Vero o falso'], ['Since o for?', 'Senza tipo']]);
+  p.clic(p.tutti('[data-azione="apri-domanda"]')[1]);
+  await p.aspetta(() => p.q('#domanda-testo'));
+  p.scrivi(p.q('#domanda-testo'), 'Write about\n your last holidays.');
+  p.clic(p.q('.foglio [data-tipo-altra="aperta"]'));
+  p.clic(azione(p, 'salva-domanda'));
+  p.clic(tipoAltra(p, 'Crocette'));
+  p.scrivi(p.q('#altre-domande'), 'She ___ here for years.'); // scritta e non aggiunta: conta, col suo tipo
+  p.clic(azione(p, 'salva-esito'));
+  await p.aspetta(() => /Ho aggiornato la scheda del prof/.test(p.testo()));
+  assert.deepEqual(p.s.chiamate('POST', '/server/api/eventi/4/esito')[0].corpo.altre, [
+    { testo: 'The past of go is went.', tipo: 'vero_falso' }, { testo: 'Write about your last holidays.', tipo: 'aperta' },
+    { testo: 'Since o for?', tipo: null }, { testo: 'She ___ here for years.', tipo: 'scelta_multipla' }]);
+});
+
+test('da Cosa chiede il prof si riapre una verifica raccontata, si correggono le risposte e si torna lì', opz, async () => {
+  const p = await apri('#materia/1/prof');
+  await p.aspetta(() => p.q('[data-parte="andate"] [data-racconto="1"]'));
+  assert.deepEqual(p.tutti('[data-parte="andate"] .riga').map((r) => r.querySelector('.secondario').textContent), ['15 ottobre · voto 8', '28 settembre · voto 7+']);
+  p.clic(p.q('[data-racconto="1"]'));
+  await p.aspetta(() => pillola(p, 'Le cause'));
+  assert.equal(p.w.location.hash, '#racconta/1');
+  assert.ok(p.q('.voce-menu[data-vista="materie"]').classList.contains('attiva') && !p.q('.voce-menu[data-vista="oggi"]').classList.contains('attiva'));
+  const spuntate = p.tutti('.opzioni-esito [aria-pressed="true"]').map((b) => b.textContent);
+  assert.deepEqual(spuntate, ['Le cause', 'Le conseguenze', 'Crocette']);
+  assert.deepEqual(righeAltre(p).map((r) => r[1]), ['Crocette', 'Vero o falso', 'Senza tipo']);
+  assert.equal(p.q('#voto').value, '7+');
+  assert.match(p.q('.riga-file').textContent, /Verifica sui Gracchi e Mario/);
+  assert.doesNotMatch(p.testo(), /a pagamento/); // quel file è già letto
+  // Si corregge.
+  p.clic(pillola(p, 'Le conseguenze'));
+  p.clic(p.tutti('[data-azione="togli-domanda"]')[1]);
+  p.clic(p.tutti('[data-azione="apri-domanda"]')[1]);
+  p.clic(await p.aspetta(() => p.q('.foglio [data-tipo-altra="risposta_multipla"]')));
+  p.clic(azione(p, 'salva-domanda'));
+  p.scrivi(p.q('#voto'), '8');
+  p.clic(azione(p, 'salva-esito'));
+  await p.aspetta(() => p.w.location.hash === '#materia/1/prof' && /28 settembre · voto 8/.test(p.testo()));
+  const corpo = p.s.chiamate('POST', '/server/api/eventi/1/esito')[0].corpo;
+  assert.deepEqual(corpo, { voci_uscite: ['proposta:1', 'tipo:scelta_multipla'], altre: [{ testo: 'In che anno muore Tiberio Gracco?', tipo: 'scelta_multipla' }, { testo: 'Perché Silla marciò su Roma?', tipo: 'risposta_multipla' }], voto: '8', materiali: [6] });
+  assert.equal(p.s.chiamate('POST', '/locale/carica').length, 0);
+});
+
+test('riaperta e non cambiata: Salva torna indietro senza mandare niente; cambiata, Annulla chiede', opz, async () => {
+  const p = await apri('#materia/1/prof');
+  p.clic(await p.aspetta(() => p.q('[data-racconto="1"]')));
+  await p.aspetta(() => pillola(p, 'Le cause'));
+  p.clic(azione(p, 'salva-esito'));
+  await p.aspetta(() => p.q('[data-racconto="1"]'));
+  assert.equal(p.s.chiamate('POST', '/server/api/eventi/1/esito').length, 0);
+  p.clic(p.q('[data-racconto="1"]'));
+  await p.aspetta(() => pillola(p, 'Le cause'));
+  // Il file che c'era si stacca dal racconto, ma non si elimina.
+  p.clic(azione(p, 'togli-file'));
+  assert.equal(p.s.chiamate('DELETE', '/server/api/materiale/6').length, 0);
+  p.clic(azione(p, 'annulla-esito'));
+  await p.aspetta(() => /Lasciare le modifiche\?/.test(p.testo()));
+  p.clic(azione(p, 'conferma'));
+  await p.aspetta(() => p.w.location.hash === '#materia/1/prof');
+  assert.equal(p.s.chiamate('POST', '/server/api/eventi/1/esito').length, 0);
+});
+
+test('un\'interrogazione raccontata si riapre senza tipi di domanda; quello che era spuntato resta anche se oggi c\'è uno schema', opz, async () => {
+  const p = await apri('#racconta/2', (s) => { s.esempio.stato.schemi.find((x) => x.id === 3).evento_id = 2; });
+  await p.aspetta(() => p.q('.domande-esito[data-fonte="schema"] label') && pillola(p, 'I protagonisti'));
+  assert.equal(pillola(p, 'I protagonisti').getAttribute('aria-pressed'), 'true');
+  assert.equal(p.q('.tipi-altra'), null);
+  assert.deepEqual(righeAltre(p), [['Chi erano i triumviri?', undefined]]);
+  assert.equal(p.s.chiamate('POST', '/server/api/eventi/2/proposte').length, 0);
+  p.clic(p.q('.domande-esito label input'));
+  p.clic(azione(p, 'salva-esito'));
+  await p.aspetta(() => p.s.chiamate('POST', '/server/api/eventi/2/esito').length === 1);
+  assert.deepEqual(p.s.chiamate('POST', '/server/api/eventi/2/esito')[0].corpo.voci_uscite, ['proposta:2', 'schema:3:1']);
+});
+
 // --- Cambiare ed eliminare una verifica ------------------------------------------------------------------------
 
 test('materia: un clic sulla verifica la apre; nome, giorno e tipo si cambiano; Elimina chiede prima', opz, async () => {

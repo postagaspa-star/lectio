@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends
 
-from .. import clock, db, forme, proposte, simulata
+from .. import clock, db, forme, proposte, racconto, simulata
 from .. import scheda as schede
 from ..auth import richiede_token
 from ..db import get_conn
@@ -134,8 +134,9 @@ def previste(conn: sqlite3.Connection, evento_id: int) -> list[dict]:
 
 @router.get("/eventi/{evento_id}/previste")
 def elenco_previste(evento_id: int, conn: sqlite3.Connection = Depends(get_conn)):
-    trova_evento(conn, evento_id)
-    return {"gruppi": previste(conn, evento_id)}
+    """1.10.0: se la verifica è già raccontata, `racconto` ha le risposte salvate, per riaprire il modulo e correggerle."""
+    gruppi, salvato = racconto.apri(conn, trova_evento(conn, evento_id), previste(conn, evento_id))
+    return {"gruppi": gruppi, "racconto": salvato}
 
 
 def _scheda_di(conn: sqlite3.Connection, materia_id: int) -> dict:
@@ -169,10 +170,13 @@ def esito(evento_id: int, corpo: EsitoIn, conn: sqlite3.Connection = Depends(get
                              campo="domande_uscite")
     # 1.4.6: le voci di "Com'è andata" (domande della lezione o della simulata, parti dello schema).
     chiavi = list(dict.fromkeys(corpo.voci_uscite))
-    gruppi = previste(conn, evento_id)
+    # 1.10.0: correggendo un racconto vale anche quello che era già spuntato e oggi non c'è più.
+    prima = racconto.letto(e)
+    gruppi, salvate = racconto.apri(conn, e, previste(conn, evento_id))
     voci = {v["chiave"]: (g["fonte"], v["testo"]) for g in gruppi for v in g["voci"]}
     # 1.6.6: senza niente di preparato, le proposte e i tipi di domanda: dicono cosa è uscito, non cosa era previsto.
-    possibili = proposte.voci_di(e)
+    possibili = {**proposte.voci_di(e), **{x["chiave"]: x["testo"] for x in (salvate or {}).get("scelte") or []
+                                           if x["chiave"].startswith("proposta:")}}
     tipi = [t for t in map(proposte.nome_tipo, chiavi) if t]
     if any(c not in voci and c not in possibili and not proposte.nome_tipo(c) for c in chiavi):
         raise non_valido("Alcune cose indicate non sono tra quelle preparate per questa verifica. Riapri la pagina e riprova.",
@@ -193,15 +197,27 @@ def esito(evento_id: int, corpo: EsitoIn, conn: sqlite3.Connection = Depends(get
         else:
             altre_previste.append(f"argomento: {testo}")
     ids = list(dict.fromkeys(ids))
-    altre = [r.strip() for r in corpo.altre_domande.split("\n") if r.strip()]
+    if corpo.altre is None:  # le app di prima mandano solo il testo, una domanda per riga
+        altre = racconto.altre({"altre_domande": corpo.altre_domande})
+    else:
+        altre = racconto.altre({"altre": [{"testo": " ".join(a.testo.split()), "tipo": a.tipo} for a in corpo.altre]})
     previste_uscite = len(ids) + len(altre_previste)
     totale = previste_uscite + len(proposte_uscite) + len(altre)
     risultato = {"previste_uscite": previste_uscite, "totale_vere": totale,
                  "percentuale": int(round(100 * previste_uscite / totale)) if totale else 0}
+    # Il testo di quello che è spuntato si tiene qui: la lezione o lo schema possono cambiare, il racconto no.
+    testi = {c: voci[c][1] if c in voci else possibili[c] for c in chiavi if c in voci or c in possibili}
+    for d in ids:
+        if f"domanda:{d}" not in testi:
+            testi[f"domanda:{d}"] = conn.execute("SELECT testo FROM domande WHERE id = ?", (d,)).fetchone()["testo"]
     salvato = {"domande_uscite": ids, "voci_uscite": [c for c in chiavi if not c.startswith("domanda:")],
-               "testi_uscite": altre_previste + proposte_uscite, "altre_domande": corpo.altre_domande.strip(),
-               "tipi": tipi, "materiali": materiali, "preparata": bool(gruppi or ids),
+               "testi_uscite": altre_previste + proposte_uscite, "altre_domande": "\n".join(a["testo"] for a in altre), "altre": altre,
+               "testi": testi,
+               # Corretto dopo, resta quello che era: uno schema fatto a verifica finita non era una previsione.
+               "tipi": tipi, "materiali": materiali, "preparata": (prima or {}).get("preparata", bool(gruppi or ids)),
                "voto": (corpo.voto or "").strip() or None, **risultato, "salvato_il": clock.adesso()}
+    if prima is not None and racconto.uguali(prima, salvato):
+        return risultato  # riaperto e salvato senza cambiare niente: la scheda del prof non si ripaga
     with db.transazione(conn):
         conn.execute("UPDATE eventi SET esito = ? WHERE id = ?", (json.dumps(salvato, ensure_ascii=False), evento_id))
         schede.segna_da_aggiornare(conn, e["materia_id"])

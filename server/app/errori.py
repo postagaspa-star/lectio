@@ -72,6 +72,7 @@ FRASI_CAMPI = {
     "domande_uscite": "L'elenco delle domande uscite non va bene.",
     "voci_uscite": "L'elenco delle cose uscite non va bene.",
     "altre_domande": "Le altre domande possono essere lunghe al massimo 4000 caratteri.",
+    "altre": "Le domande aggiunte non vanno bene: sono troppe, troppo lunghe o di un tipo che non conosco.",
     "voto": "Il voto può avere al massimo 20 caratteri.",
     "tetto_eur": "Il tetto del mese deve essere tra 0,50 e 10 euro.",
     "voce_predefinita": "La voce predefinita non va bene.",

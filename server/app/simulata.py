@@ -344,13 +344,13 @@ def domanda_chiusa_rotta(d: dict) -> str | None:
     attesa = d.get("risposta_attesa")
     if attesa not in (None, "") and not isinstance(attesa, str):
         return 'ha "risposta_attesa" che non è un testo'
-    if tipo == "scelta_multipla" and not (re.search(r"(?:^|\s)a\)", testo) and re.search(r"(?:^|\s)b\)", testo)):
-        return 'è a scelta multipla ma nel "testo" mancano le opzioni "a) … b) … c) …"'
+    if tipo in ("scelta_multipla", "risposta_multipla") and not (re.search(r"(?:^|\s)a\)", testo) and re.search(r"(?:^|\s)b\)", testo)):
+        return 'è a crocette ma nel "testo" mancano le opzioni "a) … b) … c) …"'
     if tipo == "vero_falso" and not re.match(r"\s*(?:vero|falso)\b", str(attesa or ""), re.I):
         return 'è vero o falso ma "risposta_attesa" non comincia con "Vero" o "Falso"'
     if tipo == "collegamento" and not (re.search(r"(?:^|\s)1[.)]", testo) and re.search(r"(?:^|\s)a\)", testo)):
         return 'è un collegamento ma nel "testo" mancano le due liste "1. … 2. …" e "a) … b) …"'
-    if tipo in ("scelta_multipla", "vero_falso") and _NON_SPECIFICATO.search(f"{testo} {attesa or ''}"):
+    if tipo in ("scelta_multipla", "risposta_multipla", "vero_falso") and _NON_SPECIFICATO.search(f"{testo} {attesa or ''}"):
         return 'ha un\'opzione "non è specificato": chiedi una cosa scritta chiaramente nei materiali'
     return None
 

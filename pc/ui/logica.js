@@ -60,8 +60,10 @@
   const MASSIMO_INDICAZIONI = 600;
   const NOMI_TIPI_DOMANDA = {
     aperta: 'Aperte', definizione: 'Definizioni', date: 'Date', esercizio: 'Esercizi', vero_falso: 'Vero o falso',
-    scelta_multipla: 'Scelta multipla', collegamento: 'Collegamenti', traduzione: 'Traduzioni', altro: 'Altro',
+    scelta_multipla: 'Crocette', risposta_multipla: 'Risposta multipla', collegamento: 'Collegamenti', traduzione: 'Traduzioni', altro: 'Altro',
   };
+  /** §8 Com'era una domanda aggiunta a mano in Com'è andata (Andrea, 17/12): una sola risposta giusta o più di una. */
+  const TIPI_ALTRE = [['scelta_multipla', 'Crocette'], ['vero_falso', 'Vero o falso'], ['risposta_multipla', 'Risposta multipla'], ['aperta', 'Aperta']];
   /** §6 "In preparazione": quattro fasi con spunta; le fasi del server (§9) ci finiscono dentro così. */
   const FASI = [
     { chiavi: ['lettura', 'piano'], nome: 'Leggo il materiale' },
@@ -2171,7 +2173,7 @@
   }
 
   return {
-    GIORNI, MESI, DURATE, VELOCITA, COLORI, ORDINE_COLORI, NOMI_COLORI, coloreUsatoDa, ESTENSIONI, MASSIMO_BYTE, FAMIGLIE_MATERIALE, NOMI_TIPO_MATERIALE, NOMI_TIPO_BREVE, NOMI_TIPI_DOMANDA, FASI,
+    TIPI_ALTRE, GIORNI, MESI, DURATE, VELOCITA, COLORI, ORDINE_COLORI, NOMI_COLORI, coloreUsatoDa, ESTENSIONI, MASSIMO_BYTE, FAMIGLIE_MATERIALE, NOMI_TIPO_MATERIALE, NOMI_TIPO_BREVE, NOMI_TIPI_DOMANDA, FASI,
     TIPI_LEZIONE, SPUNTI, MASSIMO_INDICAZIONI,
     numero, euro, euroTondo, euroCosto, migliaia, limita, percentuale, dimensione, barraMese, spesaInAvviso,
     data, dataLunga, dataBreve, iso, giorniFra, quando, siAzzera,

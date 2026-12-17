@@ -169,7 +169,17 @@
   const senzaTesto = (x) => { const c = copia(x); delete c.testo; return c; };
 
   function eventi() {
+    const racconta = (scelte, altre, voto, materiali) => ({
+      esito: { domande_uscite: [], altre_domande: altre.map((d) => d.testo).join('\n'), voto, tipi: scelte.filter((v) => /^tipo:/.test(v.chiave)).map((v) => v.testo), materiali: materiali.map((x) => x.id), previste_uscite: 0, totale_vere: scelte.filter((v) => /^proposta:/.test(v.chiave)).length + altre.length, percentuale: 0 },
+      _racconto: { scelte, altre, voto, materiali },
+    });
     return [
+      Object.assign({ id: 1, materia_id: 1, tipo: 'scritta', argomento: 'I Gracchi, Mario e Silla', data: '2026-09-28', lezione_id: null }, racconta(
+        [{ chiave: 'proposta:1', testo: 'Le cause' }, { chiave: 'proposta:4', testo: 'Le conseguenze' }, { chiave: 'tipo:scelta_multipla', testo: 'Crocette' }],
+        [{ testo: 'In che anno muore Tiberio Gracco?', tipo: 'scelta_multipla' }, { testo: 'Mario era un uomo nuovo.', tipo: 'vero_falso' }, { testo: 'Perché Silla marciò su Roma?', tipo: null }],
+        '7+', [{ id: 6, titolo: 'Verifica sui Gracchi e Mario', origine: 'file' }])),
+      Object.assign({ id: 2, materia_id: 1, tipo: 'orale', argomento: 'Cesare e la fine della Repubblica', data: '2026-10-15', lezione_id: null }, racconta(
+        [{ chiave: 'proposta:2', testo: 'I protagonisti' }], [{ testo: 'Chi erano i triumviri?', tipo: null }], '8', [])),
       { id: 4, materia_id: 4, tipo: 'scritta', argomento: 'Present perfect e past simple', data: '2026-10-26', esito: null, lezione_id: 9 },
       { id: 3, materia_id: 1, tipo: 'scritta', argomento: 'Impero romano da Augusto a Nerone', data: '2026-10-29', esito: null, lezione_id: 12 },
       { id: 5, materia_id: 3, tipo: 'orale', argomento: 'Freud e la psicoanalisi', data: '2026-11-02', esito: null, lezione_id: null },
@@ -1194,10 +1204,10 @@
       if ((m = /^\/server\/api\/eventi\/(\d+)\/previste$/.exec(p)) && metodo === 'GET') {
         const e = s.eventi.find((x) => x.id === Number(m[1]));
         if (!e) return [404, { errore: 'Verifica o interrogazione non trovata.', codice: 'non_trovato' }];
-        return [200, { gruppi: previsteDi(e) }];
+        return [200, { gruppi: previsteDi(e), racconto: copia(e._racconto || null) }]; // 1.10.0: le risposte già salvate
       }
       // Come il server 1.6.6: senza niente di preparato, gli argomenti possibili e i tipi di domanda da spuntare.
-      const TIPI_ESITO = { aperta: 'Domande aperte', definizione: 'Definizioni', date: 'Date', esercizio: 'Esercizi', vero_falso: 'Vero o falso', scelta_multipla: 'Scelta multipla', collegamento: 'Collegamenti tra argomenti', traduzione: 'Traduzioni' };
+      const TIPI_ESITO = { aperta: 'Domande aperte', definizione: 'Definizioni', date: 'Date', esercizio: 'Esercizi', vero_falso: 'Vero o falso', scelta_multipla: 'Crocette', risposta_multipla: 'Risposta multipla', collegamento: 'Collegamenti tra argomenti', traduzione: 'Traduzioni' };
       if ((m = /^\/server\/api\/eventi\/(\d+)\/proposte$/.exec(p)) && metodo === 'POST') {
         const e = s.eventi.find((x) => x.id === Number(m[1]));
         if (!e) return [404, { errore: 'Verifica o interrogazione non trovata.', codice: 'non_trovato' }];
@@ -1218,8 +1228,18 @@
         const valide = e ? new Set(previsteDi(e).flatMap((g) => g.voci.map((v) => v.chiave))) : new Set();
         if (voci.some((v) => !valide.has(v))) return [422, { errore: 'Alcune cose indicate non sono tra quelle preparate per questa verifica. Riapri la pagina e riprova.', codice: 'non_valido' }];
         const uscite = new Set([...(corpo.domande_uscite || []).map((x) => 'domanda:' + x), ...voci]).size;
-        const altre = proposte + String(corpo.altre_domande || '').split('\n').filter((r) => r.trim()).length;
+        const domande = corpo.altre || String(corpo.altre_domande || '').split('\n').filter((r) => r.trim()).map((r) => ({ testo: r.trim(), tipo: null }));
+        const altre = proposte + domande.length;
         const esito = { previste_uscite: uscite, totale_vere: uscite + altre, percentuale: uscite + altre ? Math.round(uscite / (uscite + altre) * 100) : 0 };
+        if (e) {
+          const nomi = new Map([...previsteDi(e).flatMap((g) => g.voci), ...((e._racconto || {}).scelte || [])].map((v) => [v.chiave, v.testo]));
+          (e._proposte || []).forEach((t, i) => nomi.set('proposta:' + (i + 1), t));
+          for (const [k, t] of Object.entries(TIPI_ESITO)) nomi.set('tipo:' + k, t);
+          e._racconto = {
+            scelte: tutte.map((v) => ({ chiave: v, testo: nomi.get(v) || v })), altre: domande, voto: corpo.voto || null,
+            materiali: (s.materiale[e.materia_id] || []).filter((x) => (corpo.materiali || []).includes(x.id)).map((x) => ({ id: x.id, titolo: x.titolo, origine: x.origine })),
+          };
+        }
         if (e) e.esito = Object.assign({ voto: corpo.voto || null, tipi: tutte.filter((v) => /^tipo:/.test(v)), materiali: corpo.materiali || [] }, esito);
         return [200, esito];
       }

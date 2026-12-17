@@ -703,7 +703,7 @@ def test_crocette_senza_opzioni_non_arrivano(client, auth, servizi, server):
              "risposta_attesa": "a) Augusto", "fonti": []}
     vf = {"tipo": "vero_falso", "testo": "Il senato ebbe il potere vero.", "punti": 5, "risposta_attesa": "Falso: lo ebbe Augusto.", "fonti": []}
     assert simulata.domande_rotte({"domande": [rotta, buona, vf]}) == \
-        ['la domanda 1 è a scelta multipla ma nel "testo" mancano le opzioni "a) … b) … c) …"']
+        ['la domanda 1 è a crocette ma nel "testo" mancano le opzioni "a) … b) … c) …"']
     assert simulata.domande_rotte({"domande": [dict(vf, risposta_attesa="Il senato restò di facciata.")]})
     # Collegamento senza le due liste, soluzione scritta come elenco, opzione "non è specificato" (prova dell'11/11).
     coll = {"tipo": "collegamento", "testo": "Collega ciascun sovrano al suo ruolo.", "punti": 10,

@@ -183,6 +183,12 @@ body:has(.velo) .avvisi { bottom: calc(var(--sotto, 0px) + 16px) !important; }
 .telefono .testa-esito { flex-wrap: wrap; }
 .telefono .testa-esito > div { flex: 1 1 100%; }
 .telefono .testa-esito .pulsante.testo { padding: 0; }
+.telefono .testa-esito > .tondo { display: none; }
+.telefono .tipi-altra .nl-pillola { height: 44px; }
+.telefono .aggiungi-domanda.con-tipo .tipi-altra, .telefono .aggiungi-domanda.con-tipo .pulsante { flex: 1 1 100%; }
+.telefono .prof-andate { grid-template-columns: minmax(0, 1fr); }
+.telefono .prof-andate .riga:not(:last-child) { border-bottom: 1px solid var(--riga); }
+.telefono[data-vista="racconta"] .azioni .pulsante { flex: 1 1 0; }
 .telefono .corpo-esito { max-width: none; }
 .telefono[data-vista="racconta"] .pagina > div > .pulsante.pieno { width: 100%; }
 

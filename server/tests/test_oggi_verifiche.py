@@ -132,7 +132,7 @@ def test_com_e_andata_con_lo_schema_si_spuntano_le_parti(client, auth, servizi):
     # Il quadro d'insieme finale non è un argomento; le parti senza titolo non si possono spuntare.
     assert r.json() == {"gruppi": [{"fonte": "schema", "id": sid, "voci": [
         {"chiave": f"schema:{sid}:1", "testo": "Victor dell'Aveyron"},
-        {"chiave": f"schema:{sid}:3", "testo": "Malinowski e la ricerca sul campo"}]}]}
+        {"chiave": f"schema:{sid}:3", "testo": "Malinowski e la ricerca sul campo"}]}], "racconto": None}
     r = client.post(f"/api/eventi/{e['id']}/esito", headers=auth, json={"voci_uscite": [f"schema:{sid}:4"]})
     assert r.status_code == 422 and "preparate per questa verifica" in r.json()["errore"]
     r = client.post(f"/api/eventi/{e['id']}/esito", headers=auth,

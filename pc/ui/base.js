@@ -334,10 +334,11 @@
     const menu = S.dom.menu;
     if (!menu) return;
     const v = S.rotta.vista;
-    const dentroMateria = ['materia', 'prof', 'scheda', 'cartella', 'schema', 'simulata', 'riassunto', 'mappa'].includes(v);
+    const dentroMateria = ['materia', 'prof', 'scheda', 'cartella', 'schema', 'simulata', 'riassunto', 'mappa'].includes(v)
+      || (v === 'racconta' && !!S.materiaAperta); // riaperta da Cosa chiede il prof
     // Da uno schema o da una verifica la materia accesa è la loro (l'id nella rotta è il loro, non della materia).
     const materiaAccesa = ['materia', 'prof', 'scheda', 'cartella'].includes(v) ? S.rotta.id : dentroMateria ? S.materiaAperta : null;
-    const attiva = (nome) => (nome === v || (nome === 'materie' && dentroMateria) || (nome === 'lezioni' && (v === 'lettore' || v === 'lezione')) || (nome === 'oggi' && v === 'racconta'));
+    const attiva = (nome) => (nome === v || (nome === 'materie' && dentroMateria) || (nome === 'lezioni' && (v === 'lettore' || v === 'lezione')) || (nome === 'oggi' && v === 'racconta' && !dentroMateria));
     const voce = (nome, etichetta, icona_) => h('button', {
       type: 'button', class: 'voce-menu' + (attiva(nome) ? ' attiva' : ''), 'data-vista': nome, 'aria-current': attiva(nome) ? 'page' : null,
       onclick: () => A.vai('#' + nome),

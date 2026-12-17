@@ -2,7 +2,8 @@
  * Lectio per il computer: le verifiche e le interrogazioni (docs/aspetto.md §8 e §47, contratto §7).
  *   - A.apriVerifica: il foglio per aggiungere una data, cambiarla (nome, giorno, tipo) o eliminarla;
  *   - A.pagine.racconta: Com'è andata. Si spunta quello che Lectio aveva preparato oppure, se non c'era niente, le
- *     opzioni che propone; si allegano i file della verifica corretta, che partono quando si salva.
+ *     opzioni che propone; si allegano i file della verifica corretta, che partono quando si salva. Di ogni domanda
+ *     aggiunta a mano si dice il tipo. Riaperta da Cosa chiede il prof ha dentro le risposte salvate, da correggere.
  */
 (function () {
   'use strict';
@@ -73,7 +74,7 @@
     const pag = h('div', { class: 'pagina' }, A.segnaposto(4));
     A.fileRacconto = null;
     svuota(box, pag);
-    const re = await A.api.get('/server/api/eventi?da=' + L.iso(new Date(Date.now() - 60 * 86400000)));
+    const re = await A.api.get('/server/api/eventi?da=2020-01-01');
     if (!vivo()) return;
     const ev = re.ok ? (re.dati || []).find((e) => e.id === rotta.id) : null;
     if (!ev) { svuota(pag, re.ok ? A.messaggio('errore', 'Questa verifica non c\'è più.') : A.erroreConRiprova(re, () => A.disegna())); return; }
@@ -89,17 +90,26 @@
     const orale = ev.tipo === 'orale';
     const cosa = orale ? 'l\'interrogazione' : 'la verifica';
     const titolo = 'Com\'è andata ' + cosa + ' di ' + m.nome + '?';
-    const uscite = new Set();
+    const dettagli = '#materia/' + m.id + '/prof';
+    // Già raccontata: si riapre con le risposte di allora (Andrea, 17/12). I tipi di domanda sono delle verifiche scritte.
+    const prima = (rp.dati && rp.dati.racconto) || null;
+    const scelte = prima ? (prima.scelte || []).filter((v) => !(orale && /^tipo:/.test(v.chiave))) : [];
+    const uscite = new Set(scelte.map((v) => v.chiave));
+    if (prima) { S.materiaAperta = m.id; A.disegnaMenu(); }
     const sotto = h('span', { class: 'sottotitolo' });
     const disegnaSotto = () => { sotto.textContent = [ev.argomento, L.dataLunga(ev.data)].filter(Boolean).join(' · '); };
     /** Corretta da qui: quello che è già spuntato, scritto e allegato resta. Cambiano solo le opzioni, se cambia l'argomento. */
     function cambiata(eliminata, nuova) {
-      if (eliminata || (nuova && nuova.data > L.iso())) { A.vai('#oggi'); return; }
+      if (eliminata || (nuova && nuova.data > L.iso())) { S.guardia = null; A.vai(prima ? dettagli : '#oggi'); return; }
       if (!nuova || nuova.tipo !== ev.tipo) { A.disegna(); return; }
       const altroArgomento = (nuova.argomento || '') !== (ev.argomento || '');
       Object.assign(ev, nuova);
       disegnaSotto();
-      if (altroArgomento && !gruppi.length) { uscite.clear(); proponi(); }
+      if (altroArgomento && !gruppi.length) {
+        const salvate = new Set(scelte.map((v) => v.chiave));
+        for (const k of Array.from(uscite)) if (!salvate.has(k)) uscite.delete(k);
+        proponi();
+      }
     }
 
     // --- Senza niente di preparato: le opzioni proposte da Lectio -------------------------------------------------
@@ -116,35 +126,80 @@
         } }, v.testo);
         return b;
       }))) : null);
+    /** Le opzioni di adesso, più quelle già spuntate che non ci sono più. */
+    const conSalvate = (voci, quali) => {
+      const ora = voci || [];
+      const ci = new Set(ora.map((v) => v.chiave));
+      return ora.concat(scelte.filter((v) => quali.test(v.chiave) && !ci.has(v.chiave)));
+    };
+    const nome = orale ? 'Cosa ti ha chiesto' : 'Cosa è uscito';
+    const mostraOpzioni = (voci, tipi) => svuota(opzioni, pillole(nome, 'argomenti', conSalvate(voci, /^proposta:/)), pillole('Tipo di domande', 'tipi', conSalvate(tipi, /^tipo:/)));
     async function proponi() {
-      const nome = orale ? 'Cosa ti ha chiesto' : 'Cosa è uscito';
       svuota(opzioni, h('div', { class: 'sezione' }, h('span', { class: 'etichetta' }, nome),
         h('div', { class: 'pillole-esito', 'aria-busy': 'true' }, [120, 168, 96, 148, 190, 110].map((l) => h('span', { class: 'segnaposto pillola-finta', stile: { width: l + 'px' } }))),
         h('span', { class: 'sr' }, 'Preparo le opzioni')));
       const r = await A.api.post('/server/api/eventi/' + ev.id + '/proposte', {});
       if (!vivo()) return;
       if (!r.ok) { svuota(opzioni, A.erroreConRiprova(r, proponi)); return; }
-      svuota(opzioni, pillole(nome, 'argomenti', r.dati && r.dati.voci), pillole('Tipo di domande', 'tipi', r.dati && r.dati.tipi));
+      mostraOpzioni(r.dati && r.dati.voci, r.dati && r.dati.tipi);
     }
 
     // --- Le domande scritte a mano --------------------------------------------------------------------------------
 
     // 1.5.2: le domande che Lectio non proponeva si aggiungono una alla volta e restano in elenco (si possono togliere).
-    const altreTesti = [];
+    // 17/12: di ognuna, nelle scritte, si dice com'era: crocette, vero o falso, risposta multipla, aperta.
+    const altreTesti = prima ? (prima.altre || []).map((d) => ({ testo: d.testo, tipo: d.tipo || null })) : []; // { testo, tipo }
+    const NOMI_TIPO = Object.fromEntries(L.TIPI_ALTRE);
+    let tipoNuova = null; // resta scelto per la domanda dopo: di solito sono di seguito
+    /** I quattro tipi, uno solo alla volta. `cambia(tipo)`; senza togliere il fuoco al campo, così la tastiera resta su. */
+    function pilloleTipo(scelto, cambia) {
+      let ora = scelto;
+      const g = h('div', { class: 'tipi-altra', role: 'group', 'aria-label': 'Tipo di domanda' });
+      const dis = () => { for (const b of g.children) b.setAttribute('aria-pressed', b.dataset.tipoAltra === ora ? 'true' : 'false'); };
+      for (const [k, n] of L.TIPI_ALTRE) {
+        g.append(h('button', { type: 'button', class: 'nl-pillola', 'data-tipo-altra': k, onmousedown: (e) => e.preventDefault(), onclick: () => { ora = ora === k ? null : k; dis(); cambia(ora); } }, n));
+      }
+      dis();
+      return g;
+    }
     const elencoAltre = h('div', { class: 'elenco altre-domande', hidden: true });
-    const altre = h('input', { class: 'campo', id: 'altre-domande', type: 'text', maxlength: '300', autocomplete: 'off', placeholder: 'Scrivi una domanda che ti ha fatto' });
-    const aggiungi = h('button', { type: 'button', class: 'pulsante tenue', 'data-azione': 'aggiungi-domanda' }, 'Aggiungi');
+    const altre = h('input', { class: 'campo', id: 'altre-domande', type: 'text', maxlength: '300', autocomplete: 'off', enterkeyhint: 'done', placeholder: 'Scrivi una domanda che ti ha fatto' });
+    const aggiungi = h('button', { type: 'button', class: 'pulsante tenue', 'data-azione': 'aggiungi-domanda', onmousedown: (e) => e.preventDefault() }, 'Aggiungi');
     function disegnaAltre() {
-      svuota(elencoAltre, altreTesti.map((t, i) => h('div', { class: 'riga' },
-        h('span', { class: 'testi' }, h('span', { class: 'forte', stile: { fontSize: '15px' } }, t)),
+      svuota(elencoAltre, altreTesti.map((d, i) => h('div', { class: 'riga' },
+        h('button', { type: 'button', class: 'testi apri-domanda', 'data-azione': 'apri-domanda', onclick: () => apriDomanda(d) }, h('span', { class: 'forte', stile: { fontSize: '15px' } }, d.testo),
+          orale ? null : h('span', { class: 'secondario' }, NOMI_TIPO[d.tipo] || 'Senza tipo')),
         h('button', { type: 'button', class: 'tondo togli-domanda', 'aria-label': 'Togli', title: 'Togli', 'data-azione': 'togli-domanda', onclick: () => { altreTesti.splice(i, 1); disegnaAltre(); } }, icona('chiudi')))));
       elencoAltre.hidden = !altreTesti.length;
     }
+    const pulita = (t) => String(t || '').trim().replace(/\s+/g, ' ');
     function aggiungiAltre(testo) {
-      for (const r of String(testo || '').split(/\r?\n/)) if (r.trim()) altreTesti.push(r.trim().replace(/\s+/g, ' '));
+      for (const r of String(testo || '').split(/\r?\n/)) if (r.trim()) altreTesti.push({ testo: pulita(r), tipo: orale ? null : tipoNuova });
       disegnaAltre();
     }
-    aggiungi.addEventListener('click', () => { aggiungiAltre(altre.value); altre.value = ''; altre.focus(); });
+    /** Una domanda già in elenco: si corregge il testo e si cambia il tipo. */
+    function apriDomanda(d) {
+      A.apriFoglio({
+        titolo: 'Domanda',
+        corpo: (c, ctl) => {
+          let tipo = d.tipo;
+          const testo = h('textarea', { class: 'campo', id: 'domanda-testo', rows: '3', 'aria-label': 'Domanda', value: d.testo });
+          svuota(c, testo, orale ? null : pilloleTipo(tipo, (k) => { tipo = k; }),
+            h('button', { type: 'button', class: 'pulsante pieno largo', 'data-azione': 'salva-domanda', onclick: () => {
+              if (pulita(testo.value)) Object.assign(d, { testo: pulita(testo.value), tipo });
+              else altreTesti.splice(altreTesti.indexOf(d), 1);
+              ctl.chiudi();
+              disegnaAltre();
+            } }, 'Fatto'));
+        },
+      });
+    }
+    aggiungi.addEventListener('click', () => {
+      aggiungiAltre(altre.value);
+      altre.value = '';
+      altre.focus();
+      if (aggiungi.scrollIntoView) aggiungi.scrollIntoView({ block: 'nearest' }); // l'elenco cresce: Aggiungi non finisce sotto la tastiera
+    });
     altre.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aggiungi.click(); } });
     // Più righe incollate insieme diventano più domande.
     altre.addEventListener('paste', (e) => {
@@ -154,11 +209,12 @@
 
     // --- I file della verifica corretta: si scelgono adesso, partono con Salva -------------------------------------
 
-    const file = []; // { nome, foto, origine, stato: 'scelto' | 'mando' | 'arrivato' | 'errore', id, errore }
+    // { nome, foto, origine, stato: 'scelto' | 'mando' | 'arrivato' | 'errore', id, errore }; `salvato` = già nel racconto di prima.
+    const file = prima ? (prima.materiali || []).map((x) => ({ nome: x.titolo, foto: x.origine === 'foto', id: x.id, stato: 'scelto', salvato: true })) : [];
     let invio = false;
     const boxFile = h('div', { class: 'sezione file-esito', 'data-parte': 'file' });
     function disegnaFile() {
-      const foto = file.filter((f) => f.foto).length;
+      const foto = file.filter((f) => f.foto && !f.salvato).length;
       svuota(boxFile,
         h('div', { class: 'testa-sezione' }, h('span', { class: 'etichetta' }, 'Verifica corretta'),
           h('button', { type: 'button', class: 'pulsante tenue piccolo', 'data-azione': 'allega-verifica', disabled: invio || file.length >= MASSIMO_FILE ? true : null, onclick: scegli }, icona('piu'), 'Allega file')),
@@ -199,7 +255,8 @@
     }
     function togli(f) {
       file.splice(file.indexOf(f), 1);
-      if (f.id) A.api.elimina('/server/api/materiale/' + f.id).then((r) => { if (!r.ok && r.stato !== 404) A.avviso('Non sono riuscito a togliere un file: toglilo dalla materia.'); });
+      // Un file mandato adesso si elimina; uno che c'era già si stacca dal racconto e resta nella materia.
+      if (f.id && !f.salvato) A.api.elimina('/server/api/materiale/' + f.id).then((r) => { if (!r.ok && r.stato !== 404) A.avviso('Non sono riuscito a togliere un file: toglilo dalla materia.'); });
       disegnaFile();
     }
     /** Manda i file non ancora arrivati, uno alla volta. true se sono arrivati tutti. */
@@ -222,12 +279,13 @@
     // --- Salva ----------------------------------------------------------------------------------------------------
 
     // Il voto si può mettere anche il giorno stesso (Andrea, 16/12), ed è facoltativo.
-    const voto = h('input', { class: 'campo', id: 'voto', maxlength: '10', autocomplete: 'off', stile: { width: '140px' } });
+    const voto = h('input', { class: 'campo', id: 'voto', maxlength: '10', autocomplete: 'off', value: (prima && prima.voto) || '', stile: { width: '140px' } });
     const esito = h('div');
     const salva = h('button', { type: 'button', class: 'pulsante pieno', 'data-azione': 'salva-esito' }, 'Salva');
     salva.addEventListener('click', async () => {
       // Anche la domanda scritta e non ancora aggiunta conta.
-      const tutte = altreTesti.concat(altre.value.trim() ? [altre.value.trim()] : []);
+      const tutte = altreTesti.concat(altre.value.trim() ? [{ testo: pulita(altre.value), tipo: orale ? null : tipoNuova }] : []);
+      if (prima && risposte() === inizio) { S.guardia = null; A.tornaA(dettagli); return; }
       if (!gruppi.length && !uscite.size && !tutte.length && !voto.value.trim() && !file.length) {
         svuota(esito, A.messaggio('errore', orale ? 'Spunta cosa ti ha chiesto.' : 'Spunta cosa è uscito o allega la verifica.'));
         return;
@@ -240,7 +298,7 @@
       let r = null;
       if (arrivati) {
         salva.textContent = 'Salva';
-        r = await A.api.post('/server/api/eventi/' + ev.id + '/esito', { voci_uscite: Array.from(uscite), altre_domande: tutte.join('\n'), voto: voto.value.trim() || null, materiali: file.map((f) => f.id) });
+        r = await A.api.post('/server/api/eventi/' + ev.id + '/esito', { voci_uscite: Array.from(uscite), altre: tutte, voto: voto.value.trim() || null, materiali: file.map((f) => f.id) });
       }
       invio = false;
       salva.disabled = false;
@@ -250,6 +308,7 @@
       if (!arrivati) { svuota(esito, A.messaggio('errore', 'Non tutti i file sono arrivati: tocca Salva per riprovare, o toglili.')); return; }
       if (!r.ok) { svuota(esito, A.messaggio('errore', r.errore)); return; }
       A.fileRacconto = null;
+      if (prima) { S.guardia = null; A.avviso('Salvato.'); A.tornaA(dettagli); return; }
       risultato(r.dati || {});
     });
 
@@ -267,7 +326,6 @@
       svg.append(fondo, pieno);
       const pct = d.totale_vere ? d.previste_uscite / d.totale_vere : 0;
       requestAnimationFrame(() => requestAnimationFrame(() => pieno.setAttribute('stroke-dashoffset', String(giro * (1 - pct)))));
-      const dettagli = '#materia/' + m.id + '/prof';
       // Con la verifica già allegata si va a vedere la scheda; senza, la si può caricare quando il prof la restituisce.
       const avanti = file.length || orale
         ? h('button', { type: 'button', class: 'pulsante tenue', 'data-azione': 'vedi-scheda', onclick: () => A.vai(dettagli) }, 'Cosa chiede il prof')
@@ -282,28 +340,37 @@
     }
 
     svuota(pag,
-      h('div', { class: 'testa-pagina testa-esito' }, h('div', null, h('h1', { class: 'titolo-pagina' }, titolo), sotto),
-        h('button', { type: 'button', class: 'pulsante testo', 'data-azione': 'modifica-verifica', onclick: () => A.apriVerifica(ev, m, cambiata) }, icona('matita'), 'Modifica')),
+      h('div', { class: 'testa-pagina testa-esito' }, prima ? A.frecciaIndietro(() => A.tornaA(dettagli)) : null, h('div', null, h('h1', { class: 'titolo-pagina' }, titolo), sotto),
+        h('button', { type: 'button', class: 'pulsante testo', 'data-azione': 'modifica-verifica', onclick: () => A.apriVerifica(ev, m, cambiata) }, icona('matita'), prima ? 'Nome e data' : 'Modifica')),
       gruppi.map((g) => h('div', { class: 'sezione' }, h('span', { class: 'etichetta' }, NOMI[g.fonte] || 'Preparato da Lectio'),
         h('div', { class: 'elenco domande-esito', 'data-fonte': g.fonte }, g.voci.map((v) => {
           const id = 'uscita-' + String(v.chiave).replace(/[^a-z0-9]+/gi, '-');
-          const input = h('input', { type: 'checkbox', id, onchange: () => { if (input.checked) uscite.add(v.chiave); else uscite.delete(v.chiave); } });
+          const input = h('input', { type: 'checkbox', id, checked: uscite.has(v.chiave), onchange: () => { if (input.checked) uscite.add(v.chiave); else uscite.delete(v.chiave); } });
           return h('label', { class: 'riga interruttore', for: id }, h('span', { class: 'testi' }, h('span', { class: 'forte', stile: { fontSize: '15px' } }, v.testo), h('span', { class: 'secondario' }, USCITA[g.fonte] || 'È uscita')), input, h('span', { class: 'binario', 'aria-hidden': 'true' }));
         })))),
       h('div', { class: 'su-fondo corpo-esito' },
-        gruppi.length ? null : opzioni,
+        gruppi.length && !scelte.some((v) => /^(proposta|tipo):/.test(v.chiave)) ? null : opzioni,
         h('div', { class: 'sezione' },
           h('label', { class: 'etichetta', for: 'altre-domande' }, gruppi.length ? 'Domande in più' : 'Altro'),
           elencoAltre,
-          h('div', { class: 'aggiungi-domanda' }, altre, aggiungi)),
+          orale ? h('div', { class: 'aggiungi-domanda' }, altre, aggiungi)
+            : h('div', { class: 'aggiungi-domanda con-tipo' }, altre, pilloleTipo(null, (k) => { tipoNuova = k; }), aggiungi)),
         orale ? null : boxFile,
         h('label', { class: 'campo-gruppo', for: 'voto' }, h('span', { class: 'etichetta' }, 'Voto'), voto)),
       esito,
-      h('div', null, salva));
+      h('div', { class: prima ? 'azioni' : null }, prima ? h('button', { type: 'button', class: 'pulsante grigio', 'data-azione': 'annulla-esito', onclick: () => A.tornaA(dettagli) }, 'Annulla') : null, salva));
     disegnaSotto();
+    disegnaAltre();
     disegnaFile();
+    // Uscire con qualcosa di cambiato e non salvato: si chiede, come nella Modifica della scheda.
+    function risposte() {
+      return JSON.stringify([Array.from(uscite).sort(), altreTesti, altre.value.trim(), voto.value.trim(), file.map((f) => f.id || f.nome)]);
+    }
+    const inizio = risposte();
+    if (prima) S.guardia = { hash: location.hash, chiedi: async () => risposte() === inizio || A.conferma({ titolo: 'Lasciare le modifiche?', si: 'Lascia', no: 'Continua', pericolo: true }) };
     // I file trascinati nella pagina diventano allegati (base.js chiede prima se la pagina li vuole).
     if (!orale) A.fileRacconto = (elementi) => { if (vivo()) aggiungiFile(elementi); };
-    if (!gruppi.length) await proponi();
+    if (gruppi.length) mostraOpzioni([], []);
+    else await proponi();
   };
 })();

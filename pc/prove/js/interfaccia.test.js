@@ -195,7 +195,7 @@ test('Com\'è andata con le verifiche di prova: argomenti senza doppioni e doman
   const incolla = new p.w.Event('paste', { bubbles: true, cancelable: true });
   incolla.clipboardData = { getData: () => 'Quando morì Nerone?\nChi era Seneca?\n' };
   p.q('#altre-domande').dispatchEvent(incolla);
-  assert.deepEqual(p.tutti('.altre-domande .riga').map((r) => r.textContent), ['Chi era Agrippina?', 'Che cos\'era il pretorio?', 'Quando morì Nerone?', 'Chi era Seneca?']);
+  assert.deepEqual(p.tutti('.altre-domande .riga .forte').map((r) => r.textContent), ['Chi era Agrippina?', 'Che cos\'era il pretorio?', 'Quando morì Nerone?', 'Chi era Seneca?']);
   p.clic(p.tutti('.altre-domande [data-azione="togli-domanda"]')[1]);
   // Quella scritta e non ancora aggiunta conta lo stesso.
   p.scrivi(p.q('#altre-domande'), 'Chi era Petronio?');
@@ -203,7 +203,7 @@ test('Com\'è andata con le verifiche di prova: argomenti senza doppioni e doman
   await p.aspetta(() => /Ho aggiornato la scheda del prof/.test(p.testo()));
   const corpo = p.s.chiamate('POST', '/server/api/eventi/4/esito')[0].corpo;
   assert.deepEqual(corpo.voci_uscite, ['simulata:4:5']);
-  assert.equal(corpo.altre_domande, 'Chi era Agrippina?\nQuando morì Nerone?\nChi era Seneca?\nChi era Petronio?');
+  assert.deepEqual(corpo.altre, ['Chi era Agrippina?', 'Quando morì Nerone?', 'Chi era Seneca?', 'Chi era Petronio?'].map((testo) => ({ testo, tipo: null })));
   assert.match(p.q('.anello').textContent.replace(/\s+/g, ' '), /1 di 5 ?argomenti previsti/);
 });
 

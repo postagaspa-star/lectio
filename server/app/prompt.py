@@ -17,13 +17,17 @@ import re
 
 from . import stile
 
-TIPI_DOMANDA = ("aperta", "definizione", "date", "esercizio", "vero_falso", "scelta_multipla", "collegamento",
+# 1.10.0: Andrea distingue le crocette (una risposta giusta) dalla risposta multipla (più di una).
+TIPI_DOMANDA = ("aperta", "definizione", "date", "esercizio", "vero_falso", "scelta_multipla", "risposta_multipla", "collegamento",
                 "traduzione", "altro")
 TIPI_DOMANDA_IN_PAROLE = {
     "aperta": "domande aperte", "definizione": "definizioni", "date": "date", "esercizio": "esercizi",
-    "vero_falso": "vero o falso", "scelta_multipla": "scelta multipla", "collegamento": "collegamenti tra argomenti",
+    "vero_falso": "vero o falso", "scelta_multipla": "crocette", "risposta_multipla": "risposta multipla", "collegamento": "collegamenti tra argomenti",
     "traduzione": "traduzioni", "altro": "altro",
 }
+# Com'era una domanda aggiunta in "Com'è andata", detto da Andrea: l'AI non lo cambia.
+TIPI_ALTRE = {"scelta_multipla": "a crocette, una sola risposta giusta", "risposta_multipla": "a risposta multipla, più risposte giuste",
+              "vero_falso": "vero o falso", "aperta": "aperta"}
 SEGNI_DATI = ("materiale", "esiti", "scheda", "risposta", "piano", "ripasso", "indicazioni")
 
 REGOLA_DATI = (
@@ -796,11 +800,17 @@ SCHEMA_SCHEDA = {
 }
 
 
+def _detti_in_testo(e: dict) -> str:
+    detti = [f"«{t}» {TIPI_ALTRE[tipo]}" for t, tipo in zip(e["altre"], e.get("tipi_altre") or []) if tipo]
+    return f" Lo studente dice com'erano: {'; '.join(detti)}." if detti else ""
+
+
 def _esiti_in_testo(esiti: list[dict]) -> str:
     return "\n".join(
         f"E{i} ({e['quando']}, {e['tipo']}{', voto ' + str(e['voto']) if e.get('voto') else ''}): domande uscite: "
         f"{'; '.join(e['uscite'] + e['altre']) or 'non dette'}."
         f"{' Tipo di domande: ' + ', '.join(e['tipi']) + '.' if e.get('tipi') else ''}"
+        f"{_detti_in_testo(e)}"
         for i, e in enumerate(esiti, start=1)
     ) or "(nessun esito ancora)"
 
@@ -813,7 +823,8 @@ da cui ricavare un dato, frasi da completare, collegare o trasformare, grammatic
 - "traduzione": tradurre parole, frasi o un testo;
 - "definizione": dire che cos'è una cosa o che cosa significa un termine;
 - "date": dire quando è successa una cosa;
-- "vero_falso" e "scelta_multipla": scegliere tra risposte già scritte;
+- "vero_falso" e "scelta_multipla": scegliere una risposta tra quelle già scritte (le crocette);
+- "risposta_multipla": come le crocette, ma si segnano tutte le risposte giuste, che possono essere più di una;
 - "collegamento": mettere in rapporto due argomenti, autori o periodi;
 - "aperta": spiegare, raccontare, descrivere, analizzare o commentare con parole proprie, a voce o per iscritto, anche un \
 testo da scrivere.
@@ -867,7 +878,7 @@ tutti lo stesso "es" e lo stesso "argomento". Due domande o due problemi diversi
 servono per capire il tipo delle altre.
 - "tipo" di ogni domanda, solo tra: {", ".join(TIPI_DOMANDA)}. "definizione" solo se la domanda chiede proprio di \
 definire qualcosa o di dire che cos'è. Un calcolo, un'equazione, un problema da risolvere è sempre "esercizio". \
-Se un esito dice il "Tipo di domande", le sue domande hanno uno di quei tipi. {COME_CAPIRE_IL_TIPO}
+Se un esito dice il "Tipo di domande", le sue domande hanno uno di quei tipi; se dice com'era una domanda, il tipo è quello. {COME_CAPIRE_IL_TIPO}
 - "argomento": lo stesso nome ogni volta che l'argomento è lo stesso.
 - "cosa_corregge": quello che il prof ha segnato o ha fatto perdere punti. "cosa_premia": quello che ha lodato. \
 "consigli": da 0 a 4 consigli che vengono da queste correzioni. Ogni voce ha la "prova": le parole del prof copiate. \

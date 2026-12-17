@@ -502,6 +502,14 @@
       }
       // §8 Senza niente di preparato: le opzioni proposte.
       case 'racconta-opzioni': server.stato.eventi.find((e) => e.id === 4).lezione_id = null; await vai('#racconta/4', '[data-opzioni="tipi"]'); break;
+      // 17/12 Una verifica già raccontata, riaperta per correggerla; con tante domande aggiunte, anche lunghe.
+      case 'racconta-modifica': {
+        const r = server.stato.eventi.find((e) => e.id === 1)._racconto;
+        const tipi = ['scelta_multipla', 'vero_falso', 'risposta_multipla', 'aperta', null];
+        for (let i = 0; i < 12; i++) r.altre.push({ testo: i % 3 ? 'Domanda numero ' + (i + 1) + ' sui Gracchi' : 'Spiega con parole tue perché la riforma agraria dei Gracchi spaventò il senato e quali furono le conseguenze per la Repubblica', tipo: tipi[i % 5] });
+        await vai('#racconta/1', '[data-opzioni="tipi"]');
+        break;
+      }
       case 'senza-rete': S.forzaSenzaRete = true; S.senzaRete = true; A.disegnaStato(); await vai('#lezioni', '.riga-lezione-elenco'); await new Promise((r) => setTimeout(r, 100)); A.disegnaStato(); break;
       case 'vuota': await vai('#oggi', '.vuoto'); break;
       case 'visita': {

@@ -14,7 +14,7 @@ from . import calcolo
 log = logging.getLogger("uvicorn.error")
 
 MATERIE_CON_I_NUMERI = re.compile(r"matemat|fisic|chimic|algebr|geometr|statistic|aritmet|trigonometr", re.I)
-TIPI_CHIUSI = ("vero_falso", "scelta_multipla", "collegamento", "traduzione", "date")
+TIPI_CHIUSI = ("vero_falso", "scelta_multipla", "risposta_multipla", "collegamento", "traduzione", "date")
 _CHIEDE_CONTI = re.compile(r"\b(?:calcol|arrotond|risolv|determin|trova|convert|semplific|scompon|ricava|esprimi|"
                            r"quanto (?:vale|misura|è|pesa|dura))", re.I)
 _ARROTONDA = re.compile(r"arrotond|approssim|cifr[ae] significativ", re.I)

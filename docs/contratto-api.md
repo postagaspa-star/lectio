@@ -82,7 +82,8 @@ montata `/apk`).
  "note_mie": "", "stato": "pronta"}
 ```
 `stato`: `vuota` (nessuna verifica ancora) | `in_aggiornamento` | `pronta` | `errore` (+`errore`).
-`tipi_domanda.tipo` tra `aperta definizione date esercizio vero_falso scelta_multipla collegamento traduzione altro`.
+`tipi_domanda.tipo` tra `aperta definizione date esercizio vero_falso scelta_multipla risposta_multipla collegamento traduzione altro`
+(`risposta_multipla` dal server 1.10.0: più di una risposta giusta; `scelta_multipla` sono le crocette, una sola).
 Dal server 1.7.2 (richiesta di Andrea del 16/12/2026) il tipo di una domanda raccontata senza dirlo lo capisce l'AI dal
 racconto, da come quel prof chiede cose simili e dalla materia; le voci rimaste in `altro` tornano all'AI da sole, in una
 chiamata piccola, e `altro` resta solo per un compito che non è di nessun tipo. I pezzi dello stesso esercizio (frasi da
@@ -228,6 +229,20 @@ Dal server 1.6.6 (richieste di Andrea del 16/12/2026):
 - `PATCH /api/eventi/{id}`: spostare l'evento più avanti annulla il "Nascondi". `DELETE`: schemi, lezioni e verifiche di
   prova restano (con `evento_id` null); se era raccontato la scheda del prof si rifà senza quel racconto.
 - `PATCH /api/materiale/{id}` accetta anche `"data": "2026-12-15"`.
+
+Dal server 1.10.0 (richiesta di Andrea del 17/12/2026: "si possano modificare le risposte date al form"; "quando aggiungi tu
+qualche domanda devi poter selezionare se era a crocette, vero o falso, risposta multipla o aperta"):
+- `esito` accetta `"altre": [{"testo": "Chi era Seiano?", "tipo": "aperta"}]` (al massimo 100; `tipo` tra `scelta_multipla
+  vero_falso risposta_multipla aperta`, oppure `null`). Se c'è vale al posto di `altre_domande`, che resta per le app di prima.
+  Il tipo detto da Andrea vince su quello capito dall'AI, e quella domanda si conta anche se l'AI non l'ha elencata; in
+  un'interrogazione i tipi non contano.
+- `GET /api/eventi/{id}/previste` ha anche `racconto`, `null` se la verifica non è raccontata:
+  `{"scelte": [{"chiave": "schema:14:3", "testo": "…"}], "altre": [{"testo": "…", "tipo": null}], "voto": "7", "materiali":
+  [{"id": 247, "titolo": "…", "origine": "foto"}]}`. Le voci spuntate che nel frattempo sono sparite (lezione cancellata,
+  schema rifatto) restano nei `gruppi` con il testo di allora, e un nuovo `esito` le accetta; una parte di schema con lo
+  stesso titolo prende la chiave dello schema nuovo.
+- Un secondo `esito` sostituisce il primo. Se non cambia niente la scheda del prof non si rifà. Se quella verifica era
+  `preparata` lo decide il primo racconto.
 
 ## 8. Voci, stime e spesa
 

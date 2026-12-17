@@ -660,7 +660,9 @@ domanda fa leggere un grafico: {{"tipo": "punti" | "linee", "titolo": null, "ass
 Senza tabella o grafico: null.
 {punti}
 - Domande chiuse, tutto scritto in "testo" perché lo studente lo vede solo lì: "scelta_multipla" con la domanda e poi le \
-opzioni "a) … b) … c) … d) …", e in "risposta_attesa" la lettera giusta e il perché; "vero_falso" con l'affermazione da \
+opzioni "a) … b) … c) … d) …", e in "risposta_attesa" la lettera giusta e il perché; "risposta_multipla" allo stesso \
+modo, ma le risposte giuste sono più di una: il testo dice "segna tutte le risposte giuste" e "risposta_attesa" ha tutte \
+le lettere giuste e il perché; "vero_falso" con l'affermazione da \
 giudicare, e in "risposta_attesa" "Vero" o "Falso" e il perché; "collegamento" con le due liste, una numerata e una con \
 le lettere, e in "risposta_attesa" le coppie giuste scritte come testo ("1-b, 2-a, 3-c"). Le opzioni sbagliate devono \
 essere sbagliate secondo i materiali, quella giusta deve esserci scritta. Chiedi solo cose che nei materiali si leggono \

@@ -489,6 +489,11 @@ textarea.campo { height: auto; min-height: 104px; padding: 12px 14px; line-heigh
 .prof-tipi li:nth-child(3) i { opacity: .32; }
 .prof-tipi li:nth-child(n+4) i { opacity: .18; }
 .prof-argomenti, .prof-fonti { display: flex; flex-direction: column; }
+/* Le verifiche raccontate: su due colonne quando c'è posto. */
+.prof-andate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+.prof-andate .riga { border-bottom: none; }
+.prof-andate .freccia-riga { color: var(--tenue); width: 20px; height: 20px; flex-shrink: 0; }
+.prof-andate .prof-tutti { grid-column: 1 / -1; }
 .prof-argomento { border-top: 1px solid var(--riga); }
 .prof-argomento:first-child { border-top: none; }
 .prof-argomento .capo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 0; border: none; background: none; color: inherit; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.35; }
@@ -988,6 +993,16 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 .aggiungi-domanda { display: flex; gap: 10px; align-items: center; }
 .aggiungi-domanda .campo { flex: 1; min-width: 0; }
 .aggiungi-domanda .pulsante { flex-shrink: 0; }
+/* 17/12: il tipo di ogni domanda aggiunta. Il campo occupa la sua riga; sotto i quattro tipi e Aggiungi. */
+.aggiungi-domanda.con-tipo { flex-wrap: wrap; gap: 12px 10px; }
+.aggiungi-domanda.con-tipo .campo { flex: 1 1 100%; }
+.aggiungi-domanda.con-tipo .tipi-altra { flex: 1 1 0; }
+.tipi-altra { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tipi-altra .nl-pillola { height: 40px; padding: 0 14px; background: var(--sup); box-shadow: var(--ombra); }
+.tipi-altra .nl-pillola[aria-pressed="true"] { background: var(--acc-tenue); box-shadow: none; }
+.foglio .tipi-altra .nl-pillola:not([aria-pressed="true"]) { background: var(--fondo); box-shadow: none; }
+.apri-domanda { border: none; background: none; padding: 4px 0; color: inherit; text-align: left; }
+.apri-domanda:hover .forte { color: var(--acc-tenue-testo); }
 .anello { width: 140px; height: 140px; position: relative; align-self: center; }
 .anello svg { width: 140px; height: 140px; transform: rotate(-90deg); }
 .anello circle { fill: none; stroke-width: 12; }
@@ -1644,7 +1659,7 @@ select.campo { height: 44px; padding: 0 12px; min-width: 260px; }
 @media (max-width: 899px) {
   .griglia-materia { grid-template-columns: minmax(0, 1fr); }
   .colonna-zona { padding-top: 0; }
-  .prof-griglia, .prof-cima { grid-template-columns: minmax(0, 1fr); }
+  .prof-griglia, .prof-cima, .prof-andate { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .prof-voci > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }

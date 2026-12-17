@@ -11,7 +11,7 @@ import logging
 import re
 import sqlite3
 
-from . import ai, clock, db, prompt, regole, stile
+from . import ai, clock, db, prompt, racconto, regole, stile
 from .rete import ErroreFornitore
 from .spesa import TOKEN_MODULO_USCITA, TOKEN_SCHEDA_USCITA, TOKEN_TIPI_USCITA, TettoRaggiunto
 
@@ -376,7 +376,8 @@ def modulo_da(m: dict, documenti: list[dict], esiti: list[dict], argomenti: list
     solo le regole generali (`argomenti` sono quelli delle domande lette, più gli `argomenti_visti` del modulo)."""
     visti = [*argomenti, *regole.lista(m.get("argomenti_visti"))]
     prove = {d["id"]: per_le_prove(d["testo"]) for d in documenti}
-    esiti_t = [(e.get("tipo"), _normale(" ".join(e["uscite"] + e["altre"]))) for e in esiti]
+    esiti_t = [(e.get("tipo"), _normale(" ".join(e["uscite"] + e["altre"] + [prompt.TIPI_ALTRE[t] for t in e.get("tipi_altre") or [] if t])))
+               for e in esiti]
     solo_verifiche = " ".join(prove[d["id"]] for d in documenti if d.get("tipo") == "verifica")
     scritti = " ".join([solo_verifiche] + [t for tipo, t in esiti_t if tipo != "orale"])
     orali = " ".join([prove[d["id"]] for d in documenti if d.get("tipo") == "interrogazione"]
@@ -393,7 +394,7 @@ def valida_modulo(o: dict) -> list[str]:
             if o.get(parte) is not None and not isinstance(o[parte], dict)]
 
 
-A_VOCI = ("esercizio", "traduzione", "vero_falso", "scelta_multipla")  # tipi fatti spesso di tante voci sotto una consegna
+A_VOCI = ("esercizio", "traduzione", "vero_falso", "scelta_multipla", "risposta_multipla")  # tipi fatti spesso di tante voci sotto una consegna
 
 
 def _un_esercizio_una_volta(domande: list[dict]) -> list[dict]:
@@ -411,6 +412,21 @@ def _un_esercizio_una_volta(domande: list[dict]) -> list[dict]:
     return uscita
 
 
+def _detti(esito: dict) -> dict[str, str]:
+    """Le domande aggiunte a mano di cui Andrea ha detto il tipo: testo → tipo."""
+    return {" ".join(t.split()): tipo for t, tipo in zip(esito["altre"], esito.get("tipi_altre") or []) if tipo}
+
+
+def _tipo_detto(detti: dict[str, str] | None, testo: str) -> str | None:
+    """Il tipo detto da Andrea per questa domanda (l'AI può averla copiata solo in parte)."""
+    n = _normale(testo)
+    for t, tipo in (detti or {}).items():
+        suo = _normale(t)
+        if n == suo or (min(len(n), len(suo)) >= 12 and (n in suo or suo in n)):
+            return tipo
+    return None
+
+
 def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None = None) -> dict:
     """La scheda dalle domande vere: il modello le elenca, i numeri li fa il codice. Il modulo viene dalla sua
     chiamata (`modulo`); senza, da `o` (le schede scritte prima, le prove)."""
@@ -418,6 +434,11 @@ def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None
     for i, e in enumerate(esiti, start=1):
         testi[f"E{i}"] = _normale(" ".join(e["uscite"] + e["altre"]))
     parole_doc = {k: set(v.split()) for k, v in testi.items()}
+    detti = {f"E{i}": _detti(e) for i, e in enumerate(esiti, start=1)}
+    for x in documenti:  # il file della stessa verifica: il tipo detto da Andrea vale anche lì
+        for e in esiti:
+            if x.get("materiale_id") in (e.get("materiali") or []):
+                detti.setdefault(x["id"], {}).update(_detti(e))
     domande, viste = [], set()
     for d in o.get("domande") or []:
         if not isinstance(d, dict):
@@ -427,8 +448,14 @@ def conta(o: dict, documenti: list[dict], esiti: list[dict], modulo: dict | None
         if doc not in testi or not testo or chiave in viste or not _trovata(testo, testi[doc], parole_doc[doc]):
             continue
         viste.add(chiave)
-        domande.append({"doc": doc, "es": _testo(d.get("es"), 10), "testo": testo, "tipo": tipo_vero(d.get("tipo"), testo),
-                        "argomento": _testo(d.get("argomento"), 80)})
+        detto = _tipo_detto(detti.get(doc), testo)
+        domande.append({"doc": doc, "es": "" if detto else _testo(d.get("es"), 10), "testo": testo,
+                        "tipo": detto or tipo_vero(d.get("tipo"), testo), "argomento": _testo(d.get("argomento"), 80)})
+    # 1.10.0: una domanda di cui Andrea ha detto il tipo conta sempre, anche se l'AI non l'ha elencata.
+    for i, e in enumerate(esiti, start=1):
+        for t, tipo in _detti(e).items():
+            if not any(d["doc"] == f"E{i}" and _tipo_detto({t: tipo}, d["testo"]) for d in domande):
+                domande.append({"doc": f"E{i}", "es": "", "testo": t, "tipo": tipo, "argomento": ""})
     # 1.6.6: se del racconto c'è anche il file della verifica, e dal file escono le domande, quelle del racconto sono
     # le stesse: si contano una volta sola.
     dal_file = {d["doc"] for d in domande if d["doc"].startswith("V")}
@@ -701,16 +728,17 @@ def _esiti(conn: sqlite3.Connection, materia_id: int) -> list[dict]:
         "SELECT * FROM eventi WHERE materia_id = ? AND esito IS NOT NULL ORDER BY data DESC LIMIT 10", (materia_id,)
     ):
         esito = json.loads(e["esito"])
-        ids = esito.get("domande_uscite") or []
-        uscite = [r["testo"] for r in conn.execute(
-            f"SELECT testo FROM domande WHERE id IN ({','.join('?' * len(ids))})", ids)] if ids else []
+        uscite = racconto.domande_uscite(conn, esito)
         uscite += [str(x) for x in esito.get("testi_uscite") or [] if str(x).strip()]  # 1.4.6: simulata e schema
-        altre = [r.strip() for r in (esito.get("altre_domande") or "").split("\n") if r.strip()]
+        aggiunte = racconto.altre(esito)
+        altre = [a["testo"] for a in aggiunte]
         tipi = [str(x) for x in esito.get("tipi") or []]
         if _solo_file(esito):
             continue
         esiti.append({"tipi": tipi, "materiali": esito.get("materiali") or [], "quando": e["data"], "tipo": "orale" if e["tipo"] == "orale" else "scritta",
-                      "voto": esito.get("voto") or "", "uscite": uscite, "altre": altre})
+                      "voto": esito.get("voto") or "", "uscite": uscite, "altre": altre,
+                      # 1.10.0: crocette e vero o falso sono cose da verifica scritta.
+                      "tipi_altre": [a["tipo"] if e["tipo"] != "orale" else None for a in aggiunte]})
     return esiti
 
 

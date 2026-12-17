@@ -326,7 +326,8 @@ Prototipo `Lettore.dc.html`:
 
 ## 8. Com'è andata (dopo la verifica)
 
-Dal PC 1.6.1 vale anche il §47 (opzioni proposte, file della verifica corretta, voto sempre, Modifica).
+Dal PC 1.6.1 vale anche il §47 (opzioni proposte, file della verifica corretta, voto sempre, Modifica); dal PC 1.7.0 il §49 (il tipo
+delle domande aggiunte, le risposte che si riaprono).
 
 Una pagina: titolo "Com'è andata la verifica di Storia?"; quello che Lectio aveva preparato, a gruppi con la loro
 etichetta: **Le domande della lezione**, **Gli argomenti delle verifiche di prova** (PC 1.5.2, server 1.6.3: prima
@@ -1828,8 +1829,8 @@ che si vedono fuori, nella materia (Andrea, 16/12). Sotto, due colonne (1,75 a 1
 - in cima: Domande ha la barra divisa e la legenda in colonna, Argomenti "3 volte" se tornano e un clic apre la
   domanda d'esempio (che non c'è quando ripete solo il nome);
 - a destra **Come rispondere** (Quanto scrivere, Cosa corregge, Cosa
-  premia, Consigli), **Le tue note**, **Da dove viene** (verifiche e interrogazioni lette, che si aprono, e quelle
-  raccontate). Argomenti e fonti: i primi sei, poi "Vedi tutti (11)".
+  premia, Consigli), **Le tue note**, **Da dove viene** (i file di verifiche e interrogazioni letti, che si
+  aprono; quelle raccontate dal PC 1.7.0 stanno in **Com'è andata**, §49). Argomenti e fonti: i primi sei, poi "Vedi tutti (11)".
 
 Solo le parti piene. **Carica verifica** apre subito la scelta del file (anche
 foto) e il foglio di sempre con Verifica già scelta; si può anche trascinare il file nella pagina.
@@ -1871,7 +1872,7 @@ del prof." e il pulsante **Cosa chiede il prof**.
 Un foglio solo, lo stesso di Aggiungi data: scritta o interrogazione, **Argomento**, **Quando**, **Salva**, e sotto
 **Elimina** (rosso, chiede conferma: "Schemi, lezioni e file restano."). Si apre da: la matita sulla prossima in Oggi, le
 righe di Più avanti e Vedi tutte (che ora dicono anche l'argomento), le righe di Prossime nella materia, **Modifica** in
-Com'è andata, le verifiche raccontate in "Da dove viene" (§46.3). Cambiandola da Com'è andata resta tutto quello che è già
+Com'è andata. Cambiandola da Com'è andata resta tutto quello che è già
 spuntato, scritto e allegato; le opzioni si rifanno solo se cambia l'argomento.
 
 Nella finestra di un file c'è anche la **Data**.
@@ -1909,3 +1910,28 @@ sul telefono non vanno ("computer", "clic") e agganciano poche righe. Li mette i
 - **Niente "hover"** e la tastiera si apre quando si tocca un campo, non quando si apre un foglio. Quello che sul PC dice il
   suggerimento del mouse (perché un pulsante è spento) lo dice un tocco.
 - **Notifiche:** il permesso si chiede una volta, finita la visita guidata.
+
+## 49. Com'è andata si corregge, e ogni domanda ha il suo tipo (PC 1.7.0, app 2.1.0)
+
+Richieste di Andrea (17/12): "fare in modo che si possano modificare le risposte date al form […] dalla pagina dentro ad ogni
+materia di Cosa chiede il prof"; "quando aggiungi tu qualche domanda devi poter selezionare se era a crocette, vero o falso,
+risposta multipla o aperta".
+
+### 49.1 Riaprire le risposte
+
+Nei dettagli di Cosa chiede il prof, subito sotto Domande e Argomenti, la scheda **Com'è andata**: tutte le verifiche e le
+interrogazioni raccontate, dalla più recente (argomento, giorno, voto), su due colonne sopra i 900 px; le prime sei, poi "Vedi
+tutte". Un clic apre la stessa pagina di Com'è andata con dentro quello che si era risposto: voci spuntate, domande aggiunte,
+file, voto. Cambia solo:
+- in alto la freccia Indietro, e **Nome e data** al posto di Modifica; nel menu resta accesa la materia;
+- in basso **Annulla** e **Salva**. Salva torna ai dettagli con l'avviso "Salvato." (niente anello) e la scheda del prof si
+  aggiorna; se non è cambiato niente torna e basta. Uscire con qualcosa di cambiato chiede "Lasciare le modifiche?";
+- togliere un file che c'era già lo stacca dal racconto, non lo elimina dalla materia.
+
+### 49.2 Il tipo di una domanda aggiunta
+
+Solo nelle scritte. Sotto il campo quattro pillole, una sola alla volta: **Crocette** (una risposta giusta), **Vero o falso**,
+**Risposta multipla** (più di una), **Aperta**; accanto **Aggiungi** (sul telefono sotto, largo). Il tipo scelto resta per la
+domanda dopo, perché di solito sono di seguito; toccato di nuovo si toglie. Nell'elenco il tipo sta sotto la domanda ("Senza
+tipo" se manca: lo capisce l'AI, come prima). Un clic sulla domanda apre il foglio **Domanda**: testo, tipo, **Fatto**. Toccare
+le pillole non chiude la tastiera. In "Tipo di domande" e nella scheda del prof "Scelta multipla" ora si chiama **Crocette**.

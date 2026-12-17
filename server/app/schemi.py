@@ -14,8 +14,8 @@ TipoMateriale = Literal["verifica", "interrogazione", "appunti", "libro", "altro
 TipoEvento = Literal["scritta", "orale"]
 TipoLezione = Literal["spiegazione", "ripasso", "interrogazione"]
 INDICAZIONI_MASSIME = 600
-TipoDomanda = Literal["aperta", "definizione", "date", "esercizio", "vero_falso", "scelta_multipla", "collegamento",
-                      "traduzione", "altro"]
+TipoDomanda = Literal["aperta", "definizione", "date", "esercizio", "vero_falso", "scelta_multipla",
+                      "risposta_multipla", "collegamento", "traduzione", "altro"]
 
 
 class Corpo(BaseModel):
@@ -117,7 +117,7 @@ class InterrogazioniIn(Corpo):
 
 class SchedaPut(Corpo):
     argomenti: list[ArgomentoIn] | None = Field(default=None, max_length=30)
-    tipi_domanda: list[TipoDomandaIn] | None = Field(default=None, max_length=9)
+    tipi_domanda: list[TipoDomandaIn] | None = Field(default=None, max_length=10)
     cosa_corregge: list[str] | None = Field(default=None, max_length=20)
     cosa_premia: list[str] | None = Field(default=None, max_length=20)
     lunghezza_risposte: str | None = Field(default=None, max_length=200)
@@ -176,10 +176,17 @@ class EventoPatch(Corpo):
     _d = field_validator("data")(classmethod(lambda cls, v: _data(v)))
 
 
+class AltraDomandaIn(Corpo):
+    testo: str = Field(max_length=4000)
+    tipo: Literal["aperta", "scelta_multipla", "vero_falso", "risposta_multipla"] | None = None
+
+
 class EsitoIn(Corpo):
     domande_uscite: list[StrictInt] = Field(default_factory=list, max_length=200)
     voci_uscite: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=300)
     altre_domande: str = Field(default="", max_length=4000)
+    # 1.10.0: le stesse domande una per una, con il tipo detto da Andrea; se c'è, vale al posto di `altre_domande`.
+    altre: list[AltraDomandaIn] | None = Field(default=None, max_length=100)
     voto: str | None = Field(default=None, max_length=20)
     # 1.6.6: i file della verifica corretta caricati insieme al racconto (id del materiale della stessa materia).
     materiali: list[StrictInt] = Field(default_factory=list, max_length=20)
